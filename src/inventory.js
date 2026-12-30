@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeItem } from './model.js';
-import { SLOTS, SETS, ITEMS, STATS, PRICE, setsOf, COMMON, itemId, owns, itemName, fmt, pieces, statsOf } from './gear.js';
+import { SLOTS, SETS, ITEMS, STATS, PRICE, setsOf, COMMON, itemId, owns, itemName, worth, fmt, pieces, statsOf } from './gear.js';
 import { $ } from './hud.js';
 import { CLASSES } from './classes.js';
 
@@ -36,11 +36,11 @@ class Studio {
  * onLook(gear) menampilkan perlengkapan yang sedang dicoba. onChange dan buy mengembalikan pesan galat (atau ''), onClose dipanggil saat ditutup.
  */
 export class Inventory {
-  constructor({ rd, env, gear, cls, shop, buy, onLook, onChange, onClose }) {
-    Object.assign(this, { gear, cls, shop, buy, onLook, onChange, onClose, mode: 'bag', tab: null, sel: [4, gear[4]], isOpen: false, arm: false, busy: false, msg: '' }); this.studio = new Studio(rd, env);
+  constructor({ rd, env, gear, cls, shop, buy, sell, onLook, onChange, onClose }) {
+    Object.assign(this, { gear, cls, shop, buy, sellOne: sell, onLook, onChange, onClose, mode: 'bag', tab: null, sel: [4, gear[4]], isOpen: false, arm: false, armS: false, good: false, busy: '', msg: '' }); this.studio = new Studio(rd, env);
     SLOTS.forEach((s, i) => { const b = document.createElement('button'); b.className = `slot s${i}`; b.innerHTML = '<img alt="">'; b.onclick = () => { this.tab = i; this.pick(i, this.mode === 'shop' ? this.gear[i] || this.first : this.gear[i]); }; $('#iDoll').append(b); });
     $('#iBack').onclick = () => this.close(); $('#mBag').onclick = () => this.go('bag'); $('#mShop').onclick = () => this.go('shop');
-    $('#iEquip').onclick = () => this.use(); $('#iSet').onclick = () => { this.sel = [-1, this.sel[1]]; this.use(); };
+    $('#iEquip').onclick = () => this.use(); $('#iSell').onclick = () => this.sell(); $('#iSet').onclick = () => { this.sel = [-1, this.sel[1]]; this.use(); };
     $('#iTabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; this.tab = b.dataset.i === '' ? null : +b.dataset.i; const t = this.tab; if (t === null) this.draw(); else this.pick(t, this.mode === 'shop' ? this.first : this.gear[t]); $('#iGrid').scrollTop = 0; $(`#iTabs [data-i="${b.dataset.i}"]`).focus(); };
     $('#iGrid').onclick = (e) => { if (e.target.closest('.more')) { this.go('shop'); return; } const c = e.target.closest('.item'); if (c) { this.pick(+c.dataset.slot, +c.dataset.set); $(`#iGrid [data-slot="${c.dataset.slot}"][data-set="${c.dataset.set}"]`)?.focus({ preventScroll: true }); } };
     $('#iGrid').ondblclick = (e) => { if (e.target.closest('.item') && !this.need().length) this.use(); };
@@ -62,9 +62,15 @@ export class Inventory {
     if (this.busy) return; const need = this.need(), set = this.sel[1];
     if (!need.length) { for (const i of this.slots) this.gear[i] = set; const p = this.onChange(this.gear); this.draw(); this.say(await p); return; }
     if (!this.arm) { this.draw(); this.arm = true; this.draw(true); return; }
-    this.busy = true; this.draw(true); const msg = await this.buy(need.map((i) => itemId(i, set))); this.busy = false; this.draw(); this.say(msg);
+    this.busy = 'buy'; this.draw(true); const msg = await this.buy(need.map((i) => itemId(i, set))); this.busy = ''; this.draw(); this.say(msg);
   }
-  say(msg) { if (!msg) return; this.msg = msg; this.draw(true); }
+  /** Jual item yang dipilih: klik pertama minta kepastian, klik kedua menjual. */
+  async sell() {
+    const [slot, set] = this.sel; if (this.busy || slot < 0 || !set) return; if (!this.armS) { this.draw(); this.armS = true; this.draw(true); return; }
+    const id = itemId(slot, set), name = itemName(slot, set, this.cls()); this.busy = 'sell'; this.draw(true); const msg = await this.sellOne(id); this.busy = '';
+    if (msg) { this.draw(); this.say(msg); } else { this.pick(slot, this.gear[slot]); this.say(`Sold ${name} for ${cash(worth(id))}.`, true); } $('#iEquip').disabled ? $('#mBag').focus() : $('#iEquip').focus();
+  }
+  say(msg, good = false) { if (!msg) return; this.msg = msg; this.good = good; this.draw(true); }
 
   card(slot, set) {
     const lock = this.locked(slot, set), on = this.gear[slot] === set, store = this.mode === 'shop';
@@ -72,7 +78,7 @@ export class Inventory {
     return `<button class="item${on ? ' eq' : ''}" data-slot="${slot}" data-set="${set}" aria-pressed="${slot === this.sel[0] && set === this.sel[1]}"><strong>${itemName(slot, set, this.cls())}</strong><span class="ic"><img alt="" src="${this.studio.get(slot, set, this.cls())}">${on ? '<em>Equipped</em>' : ''}${store && lock ? LOCK : ''}</span><span class="st">${st.map((l) => `<span${l[0] === '-' ? ' class="dn"' : ''}>${l}</span>`).join('')}</span>${store ? `<span class="pr${lock ? ' cash' : ''}">${lock ? PRICE[slot].toLocaleString('en-US') : 'Owned'}</span>` : ''}</button>`;
   }
   draw(keep) {
-    if (!keep) { this.arm = false; this.msg = ''; }
+    if (!keep) { this.arm = this.armS = this.good = false; this.msg = ''; }
     const { gear, sel: [slot, set], tab } = this, shop = this.shop(), store = this.mode === 'shop', look = this.look(), cls = this.cls(), now = statsOf(gear, cls), next = statsOf(look, cls), have = pieces(gear), main = have.findIndex((n) => n >= 3), S = SETS[set];
     $('#inv').classList.toggle('store', store); $('#mShop').hidden = !shop; $('#mBag').ariaPressed = !store; $('#mShop').ariaPressed = store; $('#iCash').hidden = !shop; if (shop) $('#iCash').textContent = cash(shop.cash);
     const sets = setsOf(cls), total = SLOTS.length * sets.length, own = SLOTS.flatMap((_, i) => sets.flatMap((s) => (this.locked(i, s) ? [] : [[i, s]]))); $('#iCount').textContent = `${own.length}/${total}`;
@@ -83,9 +89,10 @@ export class Inventory {
     $('#iStats').innerHTML = STATS.map(([k, n]) => { const d = Math.round((next[k] - now[k]) * 1000) / 1000; return `<div><dt>${n}</dt><dd>${fmt(k, now[k])}</dd><b class="${d > 0 ? 'up' : 'dn'}">${d ? sign(k, d) : ''}</b></div>`; }).join('');
     const top = $('#iGrid').scrollTop; $('#iGrid').innerHTML = store ? [...sets.slice(COMMON), ...sets.slice(1, COMMON)].map((s) => this.card(tab ?? 4, s)).join('') : ORDER.flatMap((i) => own.filter((q) => q[0] === i && (tab === null || tab === i))).map((q) => this.card(...q)).join('') + (shop && own.length < total ? '<button class="more"><b>Get more gear</b><span>Open the Shop</span></button>' : ''); $('#iGrid').scrollTop = top;
     const need = this.need(), cost = need.reduce((n, i) => n + PRICE[i], 0), b = (n, o) => (Object.keys(o).length ? `<span class="${have[set] >= n ? 'on' : ''}">${n} pieces: ${lines(o).join(', ')}</span>` : '');
-    $('#iInfo').innerHTML = `<strong>${S.name} set, ${S.style.toLowerCase()}</strong><span>${S.desc}. ${have[set]}/5 equipped.${store ? ` For ${CLASSES[cls].name} only.` : ''}</span>${b(3, S.b3)}${b(5, S.b5)}${this.msg ? `<span class="er">${this.msg}</span>` : store && cost > shop.cash ? `<span class="tip">Earn gold online in Deathmatch and Boss Raid. The more you contribute, the bigger your share.</span>` : ''}`;
+    $('#iInfo').innerHTML = `<strong>${S.name} set, ${S.style.toLowerCase()}</strong><span>${S.desc}. ${have[set]}/5 equipped.${store ? ` For ${CLASSES[cls].name} only.` : ''}</span>${b(3, S.b3)}${b(5, S.b5)}${this.msg ? `<span class="${this.good ? 'on' : 'er'}">${this.msg}</span>` : store && cost > shop.cash ? `<span class="tip">Earn gold online in Deathmatch and Boss Raid. The more you contribute, the bigger your share.</span>` : ''}`;
     const one = $('#iEquip'), all = $('#iSet'), short = need.length ? cost - shop.cash : 0, worn = !tryOn && !need.length;
-    one.disabled = this.busy || worn || short > 0; one.classList.toggle('buy', need.length > 0 && short <= 0); one.textContent = this.busy ? 'Buying' : short > 0 ? `Need ${cash(short)} more` : need.length ? `${this.arm ? 'Confirm' : 'Buy'} for ${cash(cost)}` : worn ? 'Equipped' : 'Equip';
+    one.disabled = !!this.busy || worn || short > 0; one.classList.toggle('buy', need.length > 0 && short <= 0); one.textContent = this.busy === 'buy' ? 'Buying' : short > 0 ? `Need ${cash(short)} more` : need.length ? `${this.arm ? 'Confirm' : 'Buy'} for ${cash(cost)}` : worn ? 'Equipped' : 'Equip';
+    const sell = $('#iSell'), get = slot < 0 ? 0 : worth(itemId(slot, set)); sell.hidden = store || !shop || slot < 0; sell.disabled = !!this.busy || !set; sell.classList.toggle('sure', this.armS); sell.textContent = this.busy === 'sell' ? 'Selling' : `${this.armS ? 'Confirm sale' : 'Sell'} for ${cash(get)}`;
     all.hidden = store || slot < 0 || have[set] === 5 || SLOTS.some((_, i) => this.locked(i, set)); all.textContent = `Equip ${S.name} set`;
   }
 }

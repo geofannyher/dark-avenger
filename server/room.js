@@ -5,7 +5,8 @@ import { CLASS_IDS, cleanClass, fillClasses } from '../src/classes.js';
 import { TICK, SNAP_EVERY, MODES, LOADING, PHASES, packMe, packFighter, packEvent, unpackInput } from '../src/proto.js';
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', BOTS = ['Raka', 'NyiBlorong', 'Mbah_Darmo', 'SultanJkt', 'KeboIreng', 'xBayux', 'Gatot77', 'Panji'];
-const HIST = 32, REWIND = 18, AUTO_START = 20, SIDE = 3, SOLO_END = 30, EMPTY_CLOSE = 30;
+const BOT_LEVEL = 2, BOSS_LEVEL = 1; // bot selalu Hard; boss tetap Normal, karena boss Hard hampir tidak bisa dikalahkan tim dengan set Basic
+const HIST = 32, REWIND = 18, SIDE = 3, SOLO_END = 30, EMPTY_CLOSE = 30;
 const duration = Number(process.env.MATCH_SECONDS) || undefined; // kosong = durasi bawaan tiap mode
 const CASH_OF = { dm: [CASH.dm, CASH.dmBot], raid: [CASH.raid, CASH.raidBot], team: [CASH.team, CASH.teamBot] };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -19,11 +20,15 @@ class ServerGame extends Game {
 
 export class Room {
   /** find(room) mencari room 3v3 terbuka yang masih muat untuk seluruh party. */
-  constructor(code, open, mode, store, onClose, find = () => null) {
-    this.mode = mode; this.raid = mode === 'raid'; this.teams = mode === 'team'; this.fill = this.raid || this.teams; this.find = find; this.max = MODES[mode].max; this.code = code; this.open = open; this.store = store; this.onClose = onClose; this.seats = []; this.bots = false; this.g = null; this.ev = []; this.auto = 0; this.solo = 0; this.empty = 0; this.last = performance.now(); this.acc = 0;
+  constructor(code, open, mode, store, onClose, find = () => null, taken = () => false) {
+    this.mode = mode; this.raid = mode === 'raid'; this.teams = mode === 'team'; this.find = find; this.taken = taken; this.max = MODES[mode].max; this.code = code; this.open = open; this.made = false; this.out = new Set(); this.store = store; this.onClose = onClose; this.seats = []; this.bots = true; /* slot kosong selalu diisi bot; hanya tes yang mematikannya */ this.g = null; this.ev = []; this.solo = 0; this.empty = 0; this.last = performance.now(); this.acc = 0;
     this.timer = setInterval(() => { try { this.loop(); } catch (e) { this.crash(e); } }, 8);
   }
   static code() { return Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); }
+  /** made: dibuat lewat Create room. open: tampil di daftar room dan bisa dimasuki siapa saja. */
+  setOpen(on) { this.made = true; this.open = on; }
+  /** Baris di daftar room. */
+  get card() { return { room: this.code, mode: this.mode, host: this.host?.name ?? '', n: this.seats.length, max: this.max, playing: !!this.g, left: this.g ? Math.ceil(this.g.left) : 0 }; }
   get online() { return this.seats.filter((s) => s.ws); }
   get host() { return this.online[0]; }
   send(s, m) { if (s.ws?.readyState === 1) s.ws.send(typeof m === 'string' ? m : JSON.stringify(m)); }
@@ -58,26 +63,26 @@ export class Room {
     this.lobby();
   }
   lobby() {
-    const on = this.online, base = { t: 'lobby', mode: this.mode, room: this.code, open: this.open, bots: this.bots, playing: !!this.g, left: this.g ? Math.ceil(this.g.left) : 0, auto: Math.ceil(this.auto), players: on.map((s) => ({ name: s.name, cls: s.cls, team: s.team })) };
+    const on = this.online, base = { t: 'lobby', mode: this.mode, room: this.code, open: this.open, made: this.made, playing: !!this.g, left: this.g ? Math.ceil(this.g.left) : 0, players: on.map((s) => ({ name: s.name, cls: s.cls, team: s.team })) };
     on.forEach((s, i) => this.send(s, { ...base, me: i }));
   }
-  canStart() { return !this.g && this.online.length >= (this.bots || this.fill ? 1 : 2); }
+  canStart() { return !this.g && this.online.length > 0; }
 
   start() {
-    if (!this.canStart()) return; this.auto = 0;
+    if (!this.canStart()) return;
     const slots = shuffle([0, 1, 2, 3]).flatMap((r) => [[r, 0]]).concat(shuffle([0, 1, 2, 3]).map((r) => [r, 1])), names = shuffle([...BOTS]), roster = [];
     this.seats = this.online; for (const s of this.seats) { s.id = roster.length; Object.assign(s, { own: 0, bounty: 0, q: [], ack: 0, dry: 0, fat: 0, last: null }); roster.push({ name: s.name, cls: s.cls, gear: this.gearOf(s), player: true }); }
     const extra = fillClasses(roster.map((r) => r.cls), this.max - roster.length);
-    if (this.bots || this.raid) while (roster.length < this.max) { const n = roster.length; const cls = extra.pop(), set = botSet(cls, n, !this.raid); roster.push({ name: names[n], cls, gear: SLOTS.map(() => set) }); }
+    if (this.bots && !this.teams) while (roster.length < this.max) { const n = roster.length; const cls = extra.pop(), set = botSet(cls, n, !this.raid); roster.push({ name: names[n], cls, gear: SLOTS.map(() => set) }); }
     if (this.teams) for (const t of [0, 1]) { // tiap tim dilengkapi bot sampai tiga orang, kelasnya beragam
       const mine = this.seats.filter((s) => s.team === t).map((s) => roster[s.id]); mine.forEach((r, i) => Object.assign(r, { team: t, slot: [1, 0, 2][i] }));
       fillClasses(mine.map((r) => r.cls), SIDE - mine.length).forEach((cls, i) => { const n = roster.length, set = botSet(cls, n); roster.push({ name: names[n], cls, gear: SLOTS.map(() => set), team: t, slot: [1, 0, 2][mine.length + i] }); });
     } else roster.forEach((r, i) => ([r.road, r.slot] = slots[i]));
      this.roster = roster; this.ev = []; this.solo = this.fought = 0;
-    this.g = new ServerGame(roster, { mode: this.mode, difficulty: 1, match: duration, emit: (k, ...a) => { const e = packEvent(k, a); if (e) this.ev.push(e); if (k === 'hit') this.selfHit(a[0], a[1], a[2]); if (k === 'kill') { this.selfHit(a[0], a[1], KILL_WORTH); if (a[2].bounty) this.claim(a[0], a[1]); } if (k === 'end') this.ended = true; } }); this.ended = false; this.length = this.g.left; if (this.g.phase === 'ready') this.g.ready += LOADING;
+    this.g = new ServerGame(roster, { mode: this.mode, difficulty: BOSS_LEVEL, bots: BOT_LEVEL, match: duration, emit: (k, ...a) => { const e = packEvent(k, a); if (e) this.ev.push(e); if (k === 'hit') this.selfHit(a[0], a[1], a[2]); if (k === 'kill') { this.selfHit(a[0], a[1], KILL_WORTH); if (a[2].bounty) this.claim(a[0], a[1]); } if (k === 'end') this.ended = true; } }); this.ended = false; this.length = this.g.left; if (this.g.phase === 'ready') this.g.ready += LOADING;
     for (const s of this.seats) this.sendStart(s); this.lobby();
   }
-  sendStart(s) { const g = this.g; s.epoch = (s.epoch || 0) + 1; this.send(s, { t: 'start', mode: this.mode, diff: 1, epoch: s.epoch, you: s.id, roster: this.roster.map(({ player, ...r }) => r), orbs: g.orbs, gates: g.gates, ...(this.teams && { round: g.round, score: g.score }), phase: PHASES.indexOf(g.phase), left: g.left, k: g.k }); }
+  sendStart(s) { const g = this.g; s.epoch = (s.epoch || 0) + 1; this.send(s, { t: 'start', mode: this.mode, diff: BOSS_LEVEL, epoch: s.epoch, you: s.id, roster: this.roster.map(({ player, ...r }) => r), orbs: g.orbs, gates: g.gates, ...(this.teams && { round: g.round, score: g.score }), phase: PHASES.indexOf(g.phase), left: g.left, k: g.k }); }
 
   /** Chat ke semua orang di room; paling banyak 5 pesan per 5 detik per pemain. */
   chat(s, m) {
@@ -85,6 +90,8 @@ export class Room {
     s.said = (s.said ?? []).filter((t) => now - t < 5000); if (s.said.length >= 5) { this.send(s, { t: 'chat', text: 'You are sending messages too fast.' }); return; }
     s.said.push(now); for (const o of this.online) this.send(o, { t: 'chat', name: s.name, team: s.team, text });
   }
+  /** Host mengeluarkan pemain dari lobby; akunnya tidak bisa masuk lagi ke room ini. */
+  kick(s) { const ws = s.ws; this.out.add(s.acc); for (const q of this.seats.filter((q) => q.acc === s.acc)) { this.send(q, { t: 'err', msg: 'The host removed you from this room.' }); if (q.ws) q.ws.seat = null; this.leave(q, false); } return ws; }
   message(s, m) {
     if (m.t === 'chat') { this.chat(s, m); return; }
     // epoch menolak input dari sesi sebelum sambung ulang, yang nomor urutnya sudah tidak berlaku
@@ -96,7 +103,10 @@ export class Room {
     } else if (m.t === 'side' && this.teams && !this.g) { if (this.free(1 - s.team) > 0) { s.team = 1 - s.team; this.lobby(); } } else if (m.t === 'seek' && s === this.host && this.teams && !this.g && !this.open) {
       // party mencari lawan: masuk ke room terbuka yang muat, atau membuka room ini untuk orang lain
       if (this.free(0) < SIDE && this.free(1) < SIDE) return; const r = this.find(this); if (r) this.moveTo(r); else { this.open = true; this.lobby(); }
-    } else if (m.t === 'bots' && s === this.host && !this.g) { this.bots = !!m.on; this.lobby(); } else if (m.t === 'cls' && CLASS_IDS.includes(m.cls)) { s.cls = m.cls; this.lobby(); } else if (m.t === 'start' && s === this.host) this.start();
+    } else if (m.t === 'open' && s === this.host && this.made && !this.g) {
+      if (m.on && !this.open && this.taken(s.acc)) this.send(s, { t: 'chat', text: 'You already have a public room.' }); else this.setOpen(!!m.on); this.lobby();
+    } else if (m.t === 'kick' && s === this.host && !this.g) { const q = this.online.find((o) => o.name === m.name); if (q && q.acc !== s.acc) this.kick(q);
+    } else if (m.t === 'cls' && CLASS_IDS.includes(m.cls)) { s.cls = m.cls; this.lobby(); } else if (m.t === 'start' && s === this.host) this.start();
   }
   // buang satu input tertua, tapi tombol sekali tekan tetap terbawa
   merge(s) { const a = s.q.shift(), b = s.q[0]; if (a.I.roll) b.I.roll = true; if (a.I.skill >= 0 && b.I.skill < 0) b.I.skill = a.I.skill; }
@@ -111,15 +121,11 @@ export class Room {
   loop() {
     const now = performance.now(), dt = Math.min(0.25, (now - this.last) / 1000); this.last = now;
     this.empty = this.online.length ? 0 : this.empty + dt; if (this.empty > (this.g ? EMPTY_CLOSE : 0)) { this.close(); return; }
-    if (!this.g) {
-      if (this.open && this.online.length >= (this.fill ? 1 : 2)) { if (this.fill && this.online.length === this.max && this.auto > 5) this.auto = 5; const a = Math.ceil(this.auto || AUTO_START); this.auto = (this.auto || AUTO_START) - dt; if (this.auto <= 0) this.start(); else if (Math.ceil(this.auto) !== a || a === AUTO_START) { if (this.shown !== Math.ceil(this.auto)) { this.shown = Math.ceil(this.auto); this.lobby(); } } }
-      else if (this.auto) { this.auto = 0; this.lobby(); }
-      return;
-    }
+    if (!this.g) return; // match hanya dimulai host
     this.acc += dt;
     while (this.acc >= TICK && this.g) {
       this.acc -= TICK; const g = this.g; for (const s of this.seats) if (s.id !== null && s.ws) this.feed(s); g.update(TICK); if (g.phase === 'fight') this.fought += TICK;
-      const alive = g.f.filter((f) => !f.gone).length; this.solo = alive < 2 && !this.fill ? this.solo + TICK : 0; if (this.solo > SOLO_END && g.phase === 'fight') g.left = 0;
+      const alive = g.f.filter((f) => !f.gone).length; this.solo = alive < 2 && !this.raid && !this.teams ? this.solo + TICK : 0; if (this.solo > SOLO_END && g.phase === 'fight') g.left = 0;
       if (g.k % SNAP_EVERY === 0 || this.ended) this.snap(); if (this.ended) this.finish();
     }
   }
@@ -160,7 +166,7 @@ export class Room {
     for (const s of this.seats) { const f = g.f[s.id]; if (s.id === null || !f || !s.acc || seen.has(s.acc)) continue; seen.add(s.acc); rows.push([randomUUID(), s.acc, { mode: this.mode, won: this.teams ? f.team === g.win : this.raid ? !!g.win : f === top, kills: f.kills, deaths: f.deaths, dmg: Math.round(f.dmg) }]); }
     for (const pause of [1000, 5000, 20000, 0]) try { for (const r of rows) await this.store.addPlayed(...r); return; } catch (e) { console.error('statistik belum tersimpan:', e.message); await new Promise((ok) => setTimeout(ok, pause)); }
   }
-  finish() { this.record(); this.pay(); this.g = null; this.ended = false; this.acc = 0; this.shown = null; this.seats = this.online; for (const s of this.seats) s.id = null; this.auto = this.open ? 45 : 0; this.lobby(); }
+  finish() { this.record(); this.pay(); this.g = null; this.ended = false; this.acc = 0; this.seats = this.online; for (const s of this.seats) s.id = null; this.lobby(); }
   /** Kesalahan di satu pertandingan hanya menutup room ini, bukan server. */
   crash(e) { console.error(`room ${this.code} (${this.mode}) ditutup:`, e); for (const s of this.online) { this.send(s, { t: 'gone' }); s.ws.seat = null; } this.seats = []; this.close(); }
   close() { clearInterval(this.timer); this.onClose(this); }

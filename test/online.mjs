@@ -37,7 +37,7 @@ const P = []; for (const [n, l] of [['Ayu', [10, 2]], ['Budi', [60, 10]], ['Citr
 const own = async (p, cls, gear) => { const A = new Account(base, p.me.headers); await store.pay(p.id, 5000, 'tes'); assert.equal((await A.ask({ t: 'buy', cls, items: gear.map((s, i) => i * 6 + s) })).err, undefined); assert.equal((await A.ask({ t: 'wear', cls, gear })).err, undefined); };
 await own(P[0], 'assassin', [3, 3, 3, 3, 3]); await own(P[1], 'tank', [1, 1, 1, 2, 2]); await own(P[3], 'assassin', [4, 4, 4, 4, 4]); // Dodi main Mage, jadi tetap Basic
 P[0].net.open({ t: 'create', name: 'Palsu', gear: [2, 2, 2, 2, 2], cls: 'assassin' }); await wait(200); assert.match(P[0].room, /^[A-Z]{4}$/);
-P[0].net.send({ t: 'start' }); await wait(100); assert.equal(P[0].starts, 0, 'tidak bisa mulai sendirian tanpa bot');
+rooms.get(P[0].room).bots = false; // tes ini memeriksa petarung satu per satu, jadi tanpa bot
 P[1].net.open({ t: 'join', room: 'zzzz', name: 'x' }); await wait(250); assert.equal(P[1].errs.length, 1, 'kode salah ditolak');
 for (const p of P.slice(1)) { p.net.open({ t: 'join', room: P[0].room.toLowerCase(), name: 'Palsu', gear: [2, 2, 2, 2, 2], cls: { Budi: 'tank', Citra: 'archer' }[p.name] ?? 'bukan kelas' }); }
 await wait(700); assert.deepEqual(P[0].lobby.players.map((p) => p.name).sort(), ['Ayu', 'Budi', 'Citra', 'Dodi'], 'nama dari akun, bukan dari pesan');

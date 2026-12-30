@@ -45,9 +45,9 @@ const HELPLESS = new Set(['hit', 'down']);
 /** Simulasi murni: tidak menyentuh three.js atau DOM, semua efek keluar lewat emit(). */
 export class Game {
   /** mode 'dm': bebas saling serang. 'raid': satu tim melawan boss, yang selalu jadi petarung terakhir. 'team': dua tim (roster.team 0 atau 1) berebut ronde. */
-  constructor(roster, { mode = 'dm', difficulty = 1, match, emit = () => {} } = {}) {
+  constructor(roster, { mode = 'dm', difficulty = 1, bots = difficulty, match, emit = () => {} } = {}) {
     const raid = (this.raid = mode === 'raid'), teams = (this.teams = mode === 'team'); this.mode = mode; match ??= raid ? RAID_TIME : teams ? ROUND_TIME : MATCH; this.map = raid ? RAID_MAP : teams ? PIT_MAP : MAP; this.length = match; this.round = 0; this.score = [0, 0]; this.zones = []; this.win = false; this.mark = null; this.rush = false; this.rushAt = Math.min(RUSH, match * 0.2); if (raid) roster = [...roster, bossRow(difficulty)];
-    this.emit = emit; this.diff = difficulty; this.phase = 'enter'; this.t = 0; this.left = match; this.enterLeft = ENTER_LIMIT; this.ready = 0;
+    this.emit = emit; this.diff = bots; /* kepintaran bot; difficulty menentukan kekuatan boss */ this.phase = 'enter'; this.t = 0; this.left = match; this.enterLeft = ENTER_LIMIT; this.ready = 0;
     this.gates = [true, true, true, true]; this.orbs = []; this.orbId = 0; this.orbT = 6; this.ice = []; this.shots = []; this.first = true;
     this.f = roster.map((r, i) => {
       const cls = CLASSES[r.cls] ? r.cls : 'assassin', K = CLASSES[cls], c = r.c ?? statsOf(r.gear, cls), road = r.road ?? 0, [dx, dz] = DIRS[road], s = (r.slot ? 1 : -1) * 1.9, d = (PLAT + END) / 2 + 0.6;

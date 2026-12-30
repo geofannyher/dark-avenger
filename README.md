@@ -1,6 +1,6 @@
 # Dark Avenger
 
-3D PvP arena in the browser (three.js). Fighters start on four roads, enter a two-floor desert arena, the gates close, and everyone fights for 10 minutes. Most points wins; ties go to most kills, fewest deaths, then damage. Play online (2 to 8 people per room) or against 7 bots.
+3D PvP arena in the browser (three.js). Fighters start on four roads, enter a two-floor desert arena, the gates close, and everyone fights for 10 minutes. Most points wins; ties go to most kills, fewest deaths, then damage. Play online (up to 8 people per room); bots fill every empty slot and always play on Hard.
 
 Three modes:
 
@@ -21,7 +21,9 @@ Four classes, chosen on the home screen or in the lobby. Each class has its own 
 
 The arena has a ground floor and an upper floor (3 m): a central pavilion, four platforms, bridges between them, stairs and ramps up. Walking off any open edge is an automatic hop down. Attacks only reach fighters on about the same height.
 
-Graphics can be set to Low, Medium or High on the home screen or in the pause menu. High adds planar reflections in the pools; Medium and High add ambient occlusion, volumetric light and motion blur. If High is too slow and no choice was saved, the game drops to Medium by itself. Settings and the pause menu also have Show FPS: frame rate, lowest rate in the last 3 seconds, GPU and CPU time per frame, and render resolution. Screen shake can be set to Off, Low or Full in the same places; it starts Off when the device asks for reduced motion.
+Settings (home screen and pause menu) has four pages: Graphics, Audio, General and Keyboard. Every key can be changed there and is saved in the browser.
+
+Graphics can be set to Low, Medium or High. High adds planar reflections in the pools; Medium and High add ambient occlusion, volumetric light and motion blur. If High is too slow and no choice was saved, the game drops to Medium by itself. Settings and the pause menu also have Show FPS: frame rate, lowest rate in the last 3 seconds, GPU and CPU time per frame, and render resolution. Screen shake can be set to Off, Low or Full in the same places; it starts Off when the device asks for reduced motion.
 
     npm install
     cp .env.example .env     # then put your Postgres (Neon) address in it
@@ -37,6 +39,8 @@ Needs Node 22.13 or newer. The tests use a throwaway in-memory Postgres and neve
 One Node process serves the page and the WebSocket (`/ws`), so a single address is enough. Same WiFi: open the IP address that `npm run online` prints. Over the internet: use any Node host with WebSocket support, build with `npm install && npm run build`, start with `npm start`. The port comes from `PORT`, the health check is `/health`. Rooms live in memory: run one process only, and a restart ends every match.
 
 Behind a hosting proxy, set `IP_HEADER` to the header in which that proxy writes the visitor's address (see your host's documentation). Without it every player looks like one address and shares one limit; with a header that visitors can write themselves, the limits can be dodged. The server prints a warning when it looks unset. Use HTTPS: the login cookie is then marked Secure.
+
+Public rooms: "Browse rooms" on the home screen lists open rooms and has the create and join by code controls. New rooms start Public (inviting a friend from the home screen makes a Private one); the host can switch between Public and Private (code or link only), start the match, and remove players (they cannot come back to that room). "Find match" joins the fullest waiting public room first. A match only starts when the host starts it; there is no countdown. Joining a room during a match means waiting for the next one. One account can host one public room.
 
 Abuse limits: 6 connections per account and 40 per address (`PER_IP`), 15 wrong room codes per minute, 20 messages per second besides movement, 60 page loads per minute per address. A crash inside one match closes only that room. The page is sent compressed and with a Content-Security-Policy that only runs the game's own script. `test/abuse.mjs` covers these.
 
@@ -60,7 +64,7 @@ To update, push from your computer, then on the VPS run `git pull` and `docker c
 
 ## Cash and gear
 
-New players own the Basic set and 500 cash. The other items are sold in the Shop, separately for each class: 5 sets for everyone, 3 more for the Berserker, 4 more for the Archer and 4 more for the Mage. After that, cash only comes from online play and is split by contribution. Each fight has a pot: in Deathmatch 120 per player and 60 per bot, scaled by how much of the match was played; in Boss Raid 100 per player and 50 per bot, and a lost raid pays 40% of that times the damage done to the boss. In 3v3 it is 110 per player and 55 per bot, paid in full once the rounds add up to 60 seconds of fighting; the losing side gets 60% of its share. Your cash is the pot times your share. Share counts damage plus 1,500 per kill in Deathmatch, and damage dealt plus twice the damage taken in Boss Raid. Bots' shares are not paid out. Killing the fighter with the bounty adds 25, at most 4 times per match. Hitting a second tab of your own account does not count. The numbers are `PRICE` and `CASH` in `src/gear.js`.
+New players own the Basic set and 500 cash. The other items are sold in the Shop, separately for each class: 5 sets for everyone, 3 more for the Berserker, 4 more for the Archer and 4 more for the Mage. Items can be sold in the Inventory for half their price; Basic gear is worth nothing and stays. After that, cash only comes from online play and is split by contribution. Each fight has a pot: in Deathmatch 120 per player and 60 per bot, scaled by how much of the match was played; in Boss Raid 100 per player and 50 per bot, and a lost raid pays 40% of that times the damage done to the boss. In 3v3 it is 110 per player and 55 per bot, paid in full once the rounds add up to 60 seconds of fighting; the losing side gets 60% of its share. Your cash is the pot times your share. Share counts damage plus 1,500 per kill in Deathmatch, and damage dealt plus twice the damage taken in Boss Raid. Bots' shares are not paid out. Killing the fighter with the bounty adds 25, at most 4 times per match. Hitting a second tab of your own account does not count. The numbers are `PRICE` and `CASH` in `src/gear.js`.
 
 Balance, ownership and equipped gear belong to the account and are always read from the database. If the account server or database does not answer, or the page is opened as a file, only bot matches are available, the Shop is hidden and every item is unlocked.
 

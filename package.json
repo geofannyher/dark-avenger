@@ -12,7 +12,7 @@
     "start": "node server/index.js",
     "online": "vite build && node server/index.js",
     "admin": "node server/admin.mjs",
-    "test": "node test/rules.mjs && node test/auth.mjs && node test/account.mjs && node test/abuse.mjs && node test/online.mjs && node test/raid.mjs && node test/team.mjs"
+    "test": "node test/rules.mjs && node test/auth.mjs && node test/account.mjs && node test/abuse.mjs && node test/lobby.mjs && node test/online.mjs && node test/raid.mjs && node test/team.mjs"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^6.0.1",

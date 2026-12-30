@@ -60,48 +60,45 @@
   <form id="go">
     <div id="who" hidden><span class="lb">Fighter name</span><p><b id="whoN"></b><button type="button" id="frBtn">Friends</button></p></div>
     <label id="nmL">Fighter name<input id="nm" maxlength="12" autocomplete="off" spellcheck="false" placeholder="You"></label>
-    <fieldset id="mode" hidden><legend>Play</legend>
-      <label><input type="radio" name="m" value="online"><span>Online</span></label><label><input type="radio" name="m" value="bot" checked><span id="botT">Versus bots</span></label>
-    </fieldset>
     <fieldset id="diff"><legend id="diffT">Bot level</legend>
       <label><input type="radio" name="d" value="0"><span>Easy</span></label><label><input type="radio" name="d" value="1" checked><span>Normal</span></label><label><input type="radio" name="d" value="2"><span>Hard</span></label>
     </fieldset>
-    <div id="online" hidden>
-      <div class="row"><button type="button" id="mk">Create room</button><input id="code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Room code"><button type="button" id="join">Join</button></div>
-    </div>
     <button class="big" type="submit" id="goBtn">Enter arena</button>
+    <div id="online" hidden><button type="button" id="rmBtn">Browse rooms</button></div>
     <p id="err" role="alert"></p>
   </form>
 </section>
 
 <section id="lobby" class="modal" hidden><div>
-  <p id="lKind"></p><h2 id="lCode"></h2><div class="row"><button id="lFr">Invite friends</button><button id="lCopy">Copy invite link</button></div>
+  <header><div><h2 id="lKind"></h2><p><span id="lOpen"></span> <b id="lCode"></b><button type="button" id="lCopy">Copy link</button></p></div><div id="lVis" class="tabs" role="group" aria-label="Who can join" hidden><button type="button" data-o="1">Public</button><button type="button" data-o="">Private</button></div></header>
   <ol id="lList"></ol>
   <div class="cls" role="group" aria-label="Your class"></div>
-  <label id="lBots"><input type="checkbox"><span>Fill empty slots with bots</span></label>
+  <div id="lChat"><ol id="lChatL" aria-live="polite" aria-label="Room chat"></ol><form id="lChatF"><input id="lChatI" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Message the room" aria-label="Message the room"><button hidden>Send</button></form></div>
   <p id="lMsg" aria-live="polite"></p>
-  <div id="lChat"><ol id="lChatL" aria-live="polite" aria-label="Room chat"></ol><form id="lChatF" class="row"><input id="lChatI" maxlength="120" autocomplete="off" placeholder="Message the room" aria-label="Message the room"><button>Send</button></form></div>
-  <div class="row" id="lTeam"><button id="lSeek" hidden>Find opponents</button><button id="lSide" hidden>Switch team</button></div>
-  <div class="row"><button class="big" id="lStart">Start</button><button id="lShop" hidden>Shop</button><button id="lInv">Inventory</button><button id="lLeave">Leave</button></div>
+  <button class="big" id="lStart">Start</button>
+  <div class="row"><button id="lSeek" hidden>Find opponents</button><button id="lSide" hidden>Switch team</button><button id="lFr">Invite</button><button id="lInv">Inventory</button><button id="lLeave">Leave</button></div>
 </div></section>
 
 <div id="invite" role="alert" hidden><span id="ivT"></span><button type="button" id="ivGo">Join</button><button type="button" id="ivNo">Dismiss</button></div>
 
 <section id="settings" class="modal" role="dialog" aria-modal="true" aria-labelledby="stT" hidden><div>
-  <h2 id="stT">Settings</h2>
-  <div class="gfx" role="group" aria-label="Graphics quality"></div>
-  <div class="pov" role="group" aria-label="Camera"></div>
-  <h3>Sound</h3>
-  <label class="snd"><input type="checkbox" id="mute" checked><span>Sound and music</span></label>
-  <div class="vol" role="group" aria-label="Volume"></div>
-  <p class="credit">Music: Now We Ride by Alexander Nakarada, Thunder Unison by Keys of Moon, Into The Wilds by Scott Buckley</p>
-  <h3>Controls</h3><div class="keys"></div>
-  <div class="row"><button type="button" id="stX">Close</button></div>
+  <header><h2 id="stT">Settings</h2><button type="button" id="stX">Close</button></header>
+  <div id="stN" class="tabs" role="group" aria-label="Settings page"><button type="button" data-t="graphics">Graphics</button><button type="button" data-t="audio">Audio</button><button type="button" data-t="general">General</button><button type="button" data-t="keyboard">Keyboard</button></div>
+  <div data-p="graphics"><div class="gfx" role="group" aria-label="Graphics quality"></div></div>
+  <div data-p="audio"><label class="snd"><input type="checkbox" id="mute" checked><span>Sound and music</span></label><div class="vol" role="group" aria-label="Volume"></div><p class="credit">Music: Now We Ride by Alexander Nakarada, Thunder Unison by Keys of Moon, Into The Wilds by Scott Buckley</p></div>
+  <div data-p="general"><div class="pov" role="group" aria-label="Camera"></div><div class="gfx shakeO" role="group" aria-label="Screen shake"></div></div>
+  <div data-p="keyboard"><div id="binds"></div><p id="bMsg" role="status"></p><button type="button" id="bReset">Reset keys</button></div>
 </div></section>
 
 <section id="notes" class="modal" role="dialog" aria-modal="true" aria-labelledby="ntT" hidden><div>
   <h2 id="ntT">Notifications</h2><ul id="ntL"></ul>
   <div class="row"><button type="button" id="ntX">Close</button></div>
+</div></section>
+
+<section id="rooms" class="modal" role="dialog" aria-modal="true" aria-labelledby="rmT" hidden><div>
+  <header><h2 id="rmT">Rooms</h2><button type="button" id="rmX">Close</button></header>
+  <ul id="rmL"></ul><p id="rmMsg" role="status"></p>
+  <footer><button type="button" id="rmNew">Create room</button><input id="code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Room code"><button type="button" id="join">Join</button></footer>
 </div></section>
 
 <section id="friends" class="modal" role="dialog" aria-modal="true" aria-labelledby="frT" hidden><div>
@@ -115,7 +112,7 @@
 <section id="inv" hidden>
   <header><nav id="iMode" aria-label="Screen"><button id="mBag">Inventory <small id="iCount"></small></button><button id="mShop">Shop</button></nav><span id="iCash" class="cash" hidden></span><button id="iBack">Back</button></header>
   <aside><div id="iDoll"><div id="iView"></div><span id="iTry" hidden>Preview</span><small class="hint">Drag to rotate</small></div><div class="who2"><b id="iCls"></b><span id="iWho"></span></div><dl id="iStats"></dl></aside>
-  <div class="bag"><nav id="iTabs" aria-label="Item type"></nav><div id="iGrid"></div><footer><p id="iInfo" aria-live="polite"></p><button id="iSet"></button><button id="iEquip"></button></footer></div>
+  <div class="bag"><nav id="iTabs" aria-label="Item type"></nav><div id="iGrid"></div><footer><p id="iInfo" aria-live="polite"></p><button id="iSet"></button><button id="iSell"></button><button id="iEquip"></button></footer></div>
 </section>
 
 <section id="hud" hidden>
@@ -138,7 +135,7 @@
   <div id="loR"></div>
   <footer><p id="loTip"></p><div class="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loB"></i></div><p id="loS"></p></footer>
 </section>
-<section id="pause" class="modal" hidden><div><h2 id="pTitle">Paused</h2><p id="pSub"></p><div class="keys"></div><div class="gfx" role="group" aria-label="Graphics quality"></div><div class="pov" id="povGame" role="group" aria-label="Camera"></div><div class="vol" role="group" aria-label="Volume"></div><button class="big" id="resume">Resume</button><button id="quit">Quit to menu</button></div></section>
+<section id="pause" class="modal" hidden><div><h2 id="pTitle">Paused</h2><p id="pSub"></p><button class="big" id="resume">Resume</button><div class="row"><button id="pSet">Settings</button><button id="quit">Quit to menu</button></div></div></section>
 <section id="result" class="modal" hidden><div><h2 id="rTitle"></h2><p id="rSub"></p><p id="rCash" class="cash"></p><table><thead id="rHead"></thead><tbody id="rBody"></tbody></table><div class="row"><button class="big" id="again">Play again</button><button id="toMenu">Main menu</button></div></div></section>
 <script type="module" src="/src/main.js"></script>
 </body>

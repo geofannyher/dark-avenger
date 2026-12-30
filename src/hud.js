@@ -1,3 +1,4 @@
+import { keyOf } from './keys.js';
 import { ORBS, BUFFS } from './game.js';
 import { CLASSES } from './classes.js';
 import { SIDE } from './raid.js';
@@ -21,9 +22,6 @@ const ICON = {
   roll: svg('<path d="M10 30a15 15 0 1 1 9 8"/><path fill="#fff6e0" d="M4 26l6 9 6-9z"/>'),
 };
 const POS = { s0: [100, 148, '#ffcf5a', '#8a4a08', 'Q'], s1: [162, 78, '#5affdc', '#0a5a58', 'E'], s2: [158, -4, '#8ad4ff', '#123f8a', 'R'], help: [254, 112, '#9dffb0', '#0f6b34', 'G'], roll: [252, 24, '#b9b2c4', '#3a3444', 'Shift'] };
-const keys = (S) => [['W A S D', 'Move (or arrow keys)'], ['J / click', 'Attack, hold for combo'], ['Q', S[0].name], ['E', S[1].name], ['R', S[2].name], ['G', 'Hold to revive in raid'], ['U', 'Chat in online matches'], ['Shift', 'Roll, dodges hits'], ['\u2190 \u2192 / mouse', 'Turn camera (Behind)'], ['V / scroll', 'Camera, distance'], ['Esc / M', 'Pause / sound']];
-/** Daftar tombol di menu dan jeda, dengan nama skill kelas yang dipilih. */
-export const showKeys = (cls) => document.querySelectorAll('.keys').forEach((e) => (e.innerHTML = keys(CLASSES[cls].skills).map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join('')));
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export class Hud {
@@ -34,9 +32,11 @@ export class Hud {
     for (const [id, [r, bt, a, c, k]] of Object.entries(POS)) mk(id, id === 'roll' ? 'roll' : '', `right:${r - 20}px;bottom:${bt + 16}px;--c1:${a};--c2:${c}`, k, id === 'roll' ? 'Roll' : id === 'help' ? 'Revive' : ''); this.sk.help.b.hidden = true;
     const c = $('#over'); this.c = c; this.x = c.getContext('2d'); this.m = $('#map').getContext('2d'); this.num = []; this.feedL = []; this.bt = 0;
   }
+  /** Tulisan tombol di bawah tiap skill. */
+  labels() { for (const id in this.sk) this.sk[id].b.querySelector('kbd').textContent = keyOf(id); }
   reset(p, face, g) {
     this.sk.atk.b.querySelector('svg').outerHTML = p.cls === 'tank' ? ICON.fist : ICON.atk;
-    CLASSES[p.cls].skills.forEach((s, i) => { const b = this.sk['s' + i].b; b.querySelector('svg').outerHTML = ICON[s.id]; b.setAttribute('aria-label', s.name); }); showKeys(p.cls); this.S = CLASSES[p.cls].skills; $('#rush').hidden = true;
+    CLASSES[p.cls].skills.forEach((s, i) => { const b = this.sk['s' + i].b; b.querySelector('svg').outerHTML = ICON[s.id]; b.setAttribute('aria-label', s.name); }); this.labels(); this.S = CLASSES[p.cls].skills; $('#rush').hidden = true;
     const n = g.f.length; this.g = g; $('#hud').classList.toggle('raid', g.raid); $('#hud').classList.toggle('team', g.teams); $('#sMeN').textContent = g.teams ? 'Your team' : 'Your points'; this.turn = Math.PI; this.seen = new Set(); this.st = 0; $('#boss').hidden = !g.raid; if (g.raid) $('#bName').textContent = g.boss.name; this.num = []; this.feedL = []; $('#feed').innerHTML = ''; $('#face').src = face; $('#center').innerHTML = ''; $('#spree').className = ''; this.p = p; this.bt = 0; this.ct = ''; $('#of').textContent = g.teams ? 'Round' : `of ${n}`; }
   /** Teman sendiri: anggota raid, atau satu tim di 3v3. */
   ally(f) { return this.g.teams ? f.team === this.p.team : this.g.raid && !f.boss; }
@@ -81,7 +81,7 @@ export class Hud {
     const hp = Math.max(0, p.hp / p.c.hp); for (const e of ['#hp', '#hpG']) css($(e), 'transform', `scaleX(${hp})`); put('#hpT', Math.max(0, Math.round(p.hp))); css($('#mp'), 'transform', `scaleX(${p.mp / p.c.mp})`);
     css($('#low'), 'opacity', String(p.dead ? (g.mode === 'dm' ? 0.85 : 0.3) : hp < 0.32 ? (0.32 - hp) * 2.4 + 0.18 + Math.sin(g.t * 7) * 0.1 : 0));
     this.S.forEach((s, i) => { const { b, t } = this.sk['s' + i], cd = p.cds[i]; css(b, '--p', `${(cd / s.cd) * 100}%`); const v = cd > 0 ? String(Math.ceil(cd)) : ''; if (t.textContent !== v) t.textContent = v; b.classList.toggle('nomp', p.mp < s.mp); });
-    const e = (g.me ?? p) && g.fallen(g.me ?? p); this.sk.help.b.hidden = !e; if (e) css(this.sk.help.b, '--p', `${(1 - e.rev) * 100}%`); const tip = e ? `Hold G to revive ${e.name}` : ''; if (this.tip !== tip) { this.tip = tip; put('#tip', tip); }
+    const e = (g.me ?? p) && g.fallen(g.me ?? p); this.sk.help.b.hidden = !e; if (e) css(this.sk.help.b, '--p', `${(1 - e.rev) * 100}%`); const tip = e ? `Hold ${keyOf('help')} to revive ${e.name}` : ''; if (this.tip !== tip) { this.tip = tip; put('#tip', tip); }
     css(this.sk.roll.b, '--p', `${(p.rollCd / 1.1) * 100}%`);
     this.drawMap(g);
     let ch = false; for (const l of this.feedL) l.t -= dt; const n0 = this.feedL.length; this.feedL = this.feedL.filter((l) => l.t > 0); ch = n0 !== this.feedL.length; if (ch) this.drawFeed();

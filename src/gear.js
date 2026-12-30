@@ -54,6 +54,8 @@ export const itemOf = (id) => (id < FIRST ? [Math.floor(id / COMMON), id % COMMO
 /** Item ada dan boleh dipakai kelas itu. */
 export const fits = (id, cls) => { if (!Number.isInteger(id) || id < 0 || id >= ITEM_COUNT) return false; const c = SETS[itemOf(id)[1]].cls; return !c || c === cls; };
 export const owns = (own, item) => itemOf(item)[1] === 0 || own.includes(item);
+/** Harga jual: setengah harga beli, Basic nol. */
+export const worth = (item) => { const [slot, set] = itemOf(item); return set ? Math.floor(PRICE[slot] / 2) : 0; };
 export const itemName = (slot, set, cls = 'assassin') => `${SETS[set].short ?? SETS[set].name} ${slot === 4 ? CLASSES[cls].weapon ?? SETS[set].blade : SLOTS[slot].name}`;
 export const fmt = (k, v) => { const [, , pct, dec] = STATS.find((s) => s[0] === k); return pct ? `${Math.round(v * 100)}%` : dec ? v.toFixed(dec) : String(Math.round(v)); };
 export const pieces = (gear) => SETS.map((_, s) => gear.filter((q) => q === s).length);

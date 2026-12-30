@@ -21,7 +21,8 @@ import { STRIKE, landed, loosed, weight } from './feel.js';
 import { Game, ORBS, angDiff } from './game.js';
 import { CLASSES, CLASS_ACT, CLASS_IDS, cleanClass, fillClasses, skillAt } from './classes.js';
 import { Fx, Trail, DASHC, GOLD } from './fx.js';
-import { css, showKeys, Hud, $ } from './hud.js';
+import { css, Hud, $ } from './hud.js';
+import { ACTS, norm, actOf, bound, keyOf, rebind, resetKeys, dumpKeys, loadKeys } from './keys.js';
 import { Net, NetGame, Account } from './net.js';
 import { initAudio, sfx, startMusic, stopMusic, toggleMute, suspend, warm, listen, setPlace, setHeat, audioState, probe, setVolume, VOL } from './audio.js';
 
@@ -57,18 +58,35 @@ const save = { get(k, d) { try { return localStorage.getItem('eg_' + k) ?? d; } 
 
 /** Kualitas grafis: resolusi, bayangan, dan efek layar. Tersimpan di browser ini. */
 function setGfx(n, keep = true) { if (!GFX[n]) n = 'high'; if (keep) save.set('gfx', n); post.set(n); const s = arena.sun.shadow; s.mapSize.set(GFX[n].shadow, GFX[n].shadow); s.map?.dispose(); s.map = null; q = 1; resize(); document.querySelectorAll('.gfx button[data-g]').forEach((b) => (b.ariaPressed = b.dataset.g === n)); }
-document.querySelectorAll('.gfx').forEach((e) => { e.innerHTML = `<span>Graphics</span>${Object.entries(GFX).map(([k, v]) => `<button type="button" data-g="${k}">${v.name}</button>`).join('')}`; e.onclick = (v) => { const b = v.target.closest('button'); if (b) setGfx(b.dataset.g); }; }); setGfx(save.get('gfx', 'high'), false);
+document.querySelectorAll('.gfx:not(.shakeO)').forEach((e) => { e.innerHTML = `<span>Quality</span>${Object.entries(GFX).map(([k, v]) => `<button type="button" data-g="${k}">${v.name}</button>`).join('')}`; e.onclick = (v) => { const b = v.target.closest('button'); if (b) setGfx(b.dataset.g); }; }); setGfx(save.get('gfx', 'high'), false);
 /** Penghitung FPS: dinyalakan dari Settings atau menu jeda, tersimpan di browser ini. */
 const meter = new Meter(rd.getContext());
 function setFps(on, keep = true) { if (keep) save.set('fps', on ? '1' : '0'); meter.set(on); document.querySelectorAll('.fpsO button').forEach((b) => (b.ariaPressed = (b.dataset.f === '1') === on)); }
-document.querySelectorAll('.gfx').forEach((e) => { const o = document.createElement('div'); o.className = 'gfx fpsO'; o.role = 'group'; o.ariaLabel = 'FPS counter'; o.innerHTML = '<span>Show FPS</span><button type="button" data-f="0">Off</button><button type="button" data-f="1">On</button>'; o.onclick = (v) => { const b = v.target.closest('button'); if (b) setFps(b.dataset.f === '1'); }; e.after(o); }); setFps(save.get('fps', '0') === '1', false);
+document.querySelectorAll('.gfx:not(.shakeO)').forEach((e) => { const o = document.createElement('div'); o.className = 'gfx fpsO'; o.role = 'group'; o.ariaLabel = 'FPS counter'; o.innerHTML = '<span>Show FPS</span><button type="button" data-f="0">Off</button><button type="button" data-f="1">On</button>'; o.onclick = (v) => { const b = v.target.closest('button'); if (b) setFps(b.dataset.f === '1'); }; e.after(o); }); setFps(save.get('fps', '0') === '1', false);
 /** Guncangan kamera: mati, pelan, atau penuh. Bawaannya mengikuti setelan kurangi gerak di perangkat. */
 const SHAKE = { 0: 'Off', 0.4: 'Low', 1: 'Full' }; let quake = 1;
 function setShake(v, keep = true) { quake = SHAKE[v] ? +v : 1; if (keep) save.set('shake', String(v)); document.querySelectorAll('.shakeO button').forEach((b) => (b.ariaPressed = +b.dataset.k === quake)); }
-document.querySelectorAll('.fpsO').forEach((e) => { const o = document.createElement('div'); o.className = 'gfx shakeO'; o.role = 'group'; o.ariaLabel = 'Screen shake'; o.innerHTML = `<span>Screen shake</span>${['0', '0.4', '1'].map((k) => `<button type="button" data-k="${k}">${SHAKE[k]}</button>`).join('')}`; o.onclick = (v) => { const b = v.target.closest('button'); if (b) setShake(b.dataset.k); }; e.after(o); });
+document.querySelectorAll('.shakeO').forEach((o) => { o.innerHTML = `<span>Screen shake</span>${['0', '0.4', '1'].map((k) => `<button type="button" data-k="${k}">${SHAKE[k]}</button>`).join('')}`; o.onclick = (v) => { const b = v.target.closest('button'); if (b) setShake(b.dataset.k); }; });
 setShake(save.get('shake', matchMedia('(prefers-reduced-motion: reduce)').matches ? '0' : '1'), false);
 /** Geseran kamera saat ini. Dua gelombang per sumbu, jadi terasa terhantam lalu mereda, bukan bergetar acak tiap frame. */
 const jolt = (k) => { const s = fx.shake * fx.shake * k * quake * 0.5; return [0, 2.1, 4.4].map((o) => s && s * (Math.sin(T * 47 + o) * 0.62 + Math.sin(T * 79 + o * 2.7) * 0.38)); };
+
+// ---------- tombol keyboard ----------
+loadKeys(save.get('keys', '')); let asking = null; // aksi yang sedang menunggu tombol baru
+/** Daftar tombol di Settings, dengan nama skill kelas yang dipilih. */
+function drawKeys(msg = '') {
+  $('#binds').replaceChildren(...Object.entries(ACTS).map(([a, [n]]) => { const d = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button'), k = /^s\d$/.test(a) ? CLASSES[cls].skills[+a[1]].name : ''; s.textContent = k ? `${n}: ${k}` : n; b.type = 'button'; b.dataset.a = a; b.textContent = asking === a ? 'Press a key' : keyOf(a); b.ariaLabel = `${s.textContent}, key ${keyOf(a)}`; b.classList.toggle('ask', asking === a); d.append(s, b); return d; }));
+  $('#bMsg').textContent = msg || (asking ? 'Press the new key, or Esc to cancel.' : 'Click a key to change it. The left mouse button always attacks, and Esc opens the menu.');
+}
+const askKey = (a, msg) => { const was = a ?? asking; asking = a; drawKeys(msg); if (was) $(`#binds [data-a="${was}"]`).focus(); };
+$('#binds').onclick = (e) => { const b = e.target.closest('button'); if (b) askKey(asking === b.dataset.a ? null : b.dataset.a); };
+$('#bReset').onclick = () => { asking = null; resetKeys(); save.set('keys', ''); hud.labels(); drawKeys('Keys are back to default.'); };
+addEventListener('keydown', (e) => {
+  if (!asking || $('#settings').hidden) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code === 'Escape') { askKey(null); return; }
+  const a = asking, had = keyOf(a), code = norm(e.code), other = bound(code) && actOf(code) !== a ? actOf(code) : null; if (!rebind(a, code)) { $('#bMsg').textContent = 'That key cannot be used. Try another one.'; return; }
+  save.set('keys', dumpKeys()); hud.labels(); askKey(null, other ? `${ACTS[other][0]} moved to ${had}.` : 'Saved.');
+}, true);
+addEventListener('keyup', (e) => { if (!$('#settings').hidden && e.target.closest?.('#binds') && e.code === 'Space') e.preventDefault(); }, true); // Spasi yang baru dipasang tidak ikut menekan tombolnya
 
 // ---------- menu ----------
 const readGears = () => { try { return cleanGears(JSON.parse(save.get('gear3', '') || save.get('gear2', 'null'))); } catch { return cleanGears(); } };
@@ -77,7 +95,7 @@ $('#nm').value = save.get('name', '');
 function pickChar(look = gear) {
   if (show) dun.scene.remove(show.m.root);
   const m = makeModel(look, cls), t = show?.an.time; show = { m, an: new Animator(m.bones, cls) }; if (t) show.an.time = t; show.an.play('show', 0.001); dun.scene.add(m.root);
-  $('#cName').textContent = CLASSES[cls].name; $('#cDesc').textContent = `${CLASSES[cls].desc}.`; showKeys(cls); document.querySelectorAll('.cls button').forEach((b) => (b.ariaPressed = b.dataset.c === cls));
+  $('#cName').textContent = CLASSES[cls].name; $('#cDesc').textContent = `${CLASSES[cls].desc}.`; drawKeys(); document.querySelectorAll('.cls button').forEach((b) => (b.ariaPressed = b.dataset.c === cls));
 }
 /** Ganti kelas dari home atau lobby. Berlaku mulai pertandingan berikutnya. */
 const loadGear = () => gears[cls].forEach((s, i) => (gear[i] = s)), keepGear = () => { gears[cls] = [...gear]; save.set('gear3', JSON.stringify(gears)); };
@@ -178,7 +196,7 @@ const body = (f) => { const m = f.boss ? makeBoss() : makeModel(f.gear, f.cls); 
 function enterArena(game, face, list = game.f.map(body)) {
   g = game; player = g.player; views = list; for (const v of views) { world.add(v.m.root); v.tr = { R: new Trail(world), L: new Trail(world) }; }
   arena.gates.forEach((q, i) => { const o = g.gates[i]; q.open = o; q.y = o ? 3.6 : 0; q.v = 0; q.bounced = !o; }); focus.set(player.x, player.y, player.z); post.fresh = true; ice.show(g.raid); fx.cracks.tone.set(g.raid ? '#6f8aa0' : g.teams ? '#5a564a' : '#7a5c3c'); if (g.teams) (pit ??= buildPit(world, arena.lights)).show(true); else pit?.show(false); world.environmentIntensity = g.teams ? 0.36 : 0.55; chase.reset(player); watch = null; fallen = 0; intro = g.raid && g.phase === 'ready' ? 2 : 0;
-  hud.reset(player, face, g); if (!g.teams || g.round === 1) hud.note('V: change camera. Scroll: distance'); if (g.teams && g.phase === 'ready') roundText(g.round); else hud.center(...(intro ? [BOSS.name, 'Defeat it together before time runs out'] : [''])); $('#menu').hidden = $('#result').hidden = $('#pause').hidden = $('#lobby').hidden = true; inv.hide(); cam.clearViewOffset(); $('#hud').hidden = false; paused = over = false; lead = hot = slow = stop = shout = endT = 0; state = load ? 'load' : 'play'; home = 1; resize(); setPlace(g.mode); for (const k in held) held[k] = false; cv.focus();
+  hud.reset(player, face, g); if (!g.teams || g.round === 1) hud.note(`${keyOf('cam')}: change camera. Scroll: distance`); if (g.teams && g.phase === 'ready') roundText(g.round); else hud.center(...(intro ? [BOSS.name, 'Defeat it together before time runs out'] : [''])); $('#menu').hidden = $('#result').hidden = $('#pause').hidden = $('#settings').hidden = $('#lobby').hidden = true; inv.hide(); cam.clearViewOffset(); $('#hud').hidden = false; paused = over = false; lead = hot = slow = stop = shout = endT = 0; state = load ? 'load' : 'play'; home = 1; resize(); setPlace(g.mode); for (const k in held) held[k] = false; cv.focus();
 }
 
 // ---------- layar muat ----------
@@ -211,12 +229,12 @@ async function preheat(off) {
 }
 function endLoad() { load = null; $('#load').hidden = true; document.body.classList.remove('entering'); }
 const TIPS = {
-  dm: ['Kills in the last 2 minutes count double.', 'The leader carries a bounty after 3 kills. Everyone can see it.', 'Orbs last 12 seconds. The violet one gives every bonus at once.', 'Jump off the upper floor to escape, or to land on a fight below.', 'Shift rolls straight through hits. Save it for the big ones.'],
-  team: ['First team to win 3 rounds takes the match.', 'The fallen wait until the round ends, so stay close to your team.', 'Press V to change the camera and scroll to change its distance.', 'Break line of sight behind the towers when you are outnumbered.', 'Shift rolls straight through hits. Save it for the big ones.'],
-  raid: ['Hold G beside a fallen teammate for 4 seconds to revive them.', 'Each fighter can be revived only once.', 'Marks on the ice show where the Titan will strike. Move before they burst.', 'Below half health the Titan is enraged. Keep your roll ready.'],
+  dm: ['Kills in the last 2 minutes count double.', 'The leader carries a bounty after 3 kills. Everyone can see it.', 'Orbs last 12 seconds. The violet one gives every bonus at once.', 'Jump off the upper floor to escape, or to land on a fight below.', '{roll} rolls straight through hits. Save it for the big ones.'],
+  team: ['First team to win 3 rounds takes the match.', 'The fallen wait until the round ends, so stay close to your team.', 'Press {cam} to change the camera and scroll to change its distance.', 'Break line of sight behind the towers when you are outnumbered.', '{roll} rolls straight through hits. Save it for the big ones.'],
+  raid: ['Hold {help} beside a fallen teammate for 4 seconds to revive them.', 'Each fighter can be revived only once.', 'Marks on the ice show where the Titan will strike. Move before they burst.', 'Below half health the Titan is enraged. Keep your roll ready.'],
 }, GOAL = { dm: 'Most kills in 10 minutes wins', team: 'First to win 3 rounds', raid: 'Bring the Titan down in 5 minutes' };
 function showLoad(q) {
-  const el = $('#load'), tips = TIPS[q.mode], last = +save.get('tip', 0), me = q.player, groups = q.teams ? [['Your team', q.f.filter((f) => f.team === me.team), 'us'], ['Opponents', q.f.filter((f) => f.team !== me.team), 'them']] : q.raid ? [['Your party', q.f.filter((f) => !f.boss), 'us'], ['Against', q.f.filter((f) => f.boss), 'them']] : [['Fighters', q.f, '']]; save.set('tip', last + 1);
+  const el = $('#load'), tips = TIPS[q.mode].map((t) => t.replace(/\{(\w+)\}/, (m, k) => keyOf(k))), last = +save.get('tip', 0), me = q.player, groups = q.teams ? [['Your team', q.f.filter((f) => f.team === me.team), 'us'], ['Opponents', q.f.filter((f) => f.team !== me.team), 'them']] : q.raid ? [['Your party', q.f.filter((f) => !f.boss), 'us'], ['Against', q.f.filter((f) => f.boss), 'them']] : [['Fighters', q.f, '']]; save.set('tip', last + 1);
   $('#loT').textContent = MODES[q.mode].name; $('#loG').textContent = GOAL[q.mode]; $('#loTip').textContent = tips[last % tips.length];
   $('#loR').replaceChildren(...groups.map(([name, list, c]) => { const d = document.createElement('div'), h = document.createElement('h3'), ol = document.createElement('ol'); d.className = c; h.textContent = name; ol.append(...list.map((f) => { const li = document.createElement('li'), b = document.createElement('b'), i = document.createElement('span'); b.textContent = f.name; i.textContent = f.boss ? 'Boss' : CLASSES[f.cls].name; li.classList.toggle('you', f === me); li.append(b, i); return li; })); d.append(h, ol); return d; }));
   el.classList.remove('seen', 'out'); el.dataset.mode = q.mode; $('#loB').style.transition = 'none'; showLoad.bar(0, 'Entering'); el.hidden = false; void el.offsetWidth; $('#loB').style.transition = ''; document.body.classList.add('entering');
@@ -279,8 +297,9 @@ const drawVol = () => document.querySelectorAll('.vol input').forEach((e) => { e
 document.querySelectorAll('.vol').forEach((e) => { e.innerHTML = `${Object.entries(SND).map(([k, n]) => `<label><span>${n}</span><input type="range" name="${k}" min="0" max="100" step="5"><output></output></label>`).join('')}<button type="button">Reset volume</button>`;
   const put = (k, v, done) => { setVolume(k, v, done); save.set('vol_' + k, VOL[k]); }; e.oninput = (v) => { put(v.target.name, +v.target.value); drawVol(); }; e.onchange = (v) => put(v.target.name, +v.target.value, true); e.querySelector('button').onclick = () => { for (const k in SND) put(k, 70, k === 'all'); drawVol(); }; }); drawVol();
 /** Kotak dialog di atas menu: Esc atau Close menutupnya, fokus kembali ke tombol pembukanya. */
-function dialog(box, opener, closer, onOpen) { const b = $(box), shut = () => { b.hidden = true; $(opener).focus(); }; $(opener).onclick = () => { b.hidden = false; $(closer).focus(); onOpen?.(); }; $(closer).onclick = shut; b.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') shut(); }; }
-dialog('#settings', '#setBtn', '#stX');
+function dialog(box, opener, closer, onOpen) { const b = $(box); let from = $(opener); const shut = () => { b.hidden = true; from.focus(); }; document.querySelectorAll(opener).forEach((o) => (o.onclick = () => { from = o; b.hidden = false; $(closer).focus(); onOpen?.(); })); $(closer).onclick = shut; b.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') shut(); }; }
+const setTab = (t) => { asking = null; drawKeys(); document.querySelectorAll('#stN button').forEach((b) => (b.ariaPressed = b.dataset.t === t)); document.querySelectorAll('#settings [data-p]').forEach((p) => (p.hidden = p.dataset.p !== t)); }; setTab('graphics');
+$('#stN').onclick = (e) => { const b = e.target.closest('button'); if (b) setTab(b.dataset.t); }; dialog('#settings', '#setBtn, #pSet', '#stX', () => { asking = null; drawKeys(); });
 // layar penuh; Esc dititipkan ke game (kalau browser bisa) supaya membuka jeda tanpa keluar dari layar penuh
 {
   const b = $('#fullBtn'), on = () => !!document.fullscreenElement; b.hidden = !document.fullscreenEnabled;
@@ -309,9 +328,9 @@ async function invite(f) {
 /** Tampilkan undangan terbaru yang belum dijawab, hanya saat di menu. */
 function showInvite(list = invites) {
   if (list !== invites) { invites = list; drawNotes(); }
-  const i = pageBusy() ? null : list.filter((q) => !ivSeen.has(`${q.name}${q.at}`)).at(-1); $('#ivGo').textContent = 'Join'; if (!i && !pageBusy() && $('#notes').hidden) { const n = news.find((q) => q.fresh && !ivSeen.has(`n${q.id}`)); if (n) { const hide = () => { for (const q of news) ivSeen.add(`n${q.id}`); $('#invite').hidden = true; }; $('#invite').hidden = false; $('#ivT').textContent = n.cash ? `${n.title}: +${n.cash.toLocaleString('en-US')} gold` : n.title; $('#ivGo').textContent = 'Read'; $('#ivNo').onclick = hide; $('#ivGo').onclick = () => { hide(); if (inv.isOpen) inv.close(); $('#friends').hidden = $('#settings').hidden = true; $('#bell').click(); }; return; } }
+  const i = pageBusy() ? null : list.filter((q) => !ivSeen.has(`${q.name}${q.at}`)).at(-1); $('#ivGo').textContent = 'Join'; if (!i && !pageBusy() && $('#notes').hidden) { const n = news.find((q) => q.fresh && !ivSeen.has(`n${q.id}`)); if (n) { const hide = () => { for (const q of news) ivSeen.add(`n${q.id}`); $('#invite').hidden = true; }; $('#invite').hidden = false; $('#ivT').textContent = n.cash ? `${n.title}: +${n.cash.toLocaleString('en-US')} gold` : n.title; $('#ivGo').textContent = 'Read'; $('#ivNo').onclick = hide; $('#ivGo').onclick = () => { hide(); if (inv.isOpen) inv.close(); $('#friends').hidden = $('#settings').hidden = $('#rooms').hidden = true; $('#bell').click(); }; return; } }
   $('#invite').hidden = !i; if (!i) return; const done = () => { ivSeen.add(`${i.name}${i.at}`); $('#invite').hidden = true; };
-  $('#ivT').textContent = `${i.name} invites you to ${MODE_ROWS.find((r) => r[0] === i.mode)?.[1] ?? 'a match'}, room ${i.room}.`; $('#ivNo').onclick = done; $('#ivGo').onclick = () => { done(); if (inv.isOpen) inv.close(); $('#friends').hidden = $('#settings').hidden = $('#notes').hidden = true; connect({ t: 'join', room: i.room }); };
+  $('#ivT').textContent = `${i.name} invites you to ${MODE_ROWS.find((r) => r[0] === i.mode)?.[1] ?? 'a match'}, room ${i.room}.`; $('#ivNo').onclick = done; $('#ivGo').onclick = () => { done(); if (inv.isOpen) inv.close(); $('#friends').hidden = $('#settings').hidden = $('#notes').hidden = $('#rooms').hidden = true; connect({ t: 'join', room: i.room }); };
 }
 // ---------- notifikasi: undangan, permintaan teman, dan berita dari developer ----------
 let invites = [], asked = [], news = [], newsV = '';
@@ -333,7 +352,24 @@ function drawNotes() {
 }
 dialog('#notes', '#bell', '#ntX', () => { $('#invite').hidden = true; readNews(); });
 { const shut = $('#ntX').onclick, done = () => { for (const n of news) n.fresh = false; drawNotes(); }; $('#ntX').onclick = () => { shut(); done(); }; $('#notes').addEventListener('keydown', (e) => { if (e.key === 'Escape') done(); }); }
-async function ping() { if (!me || document.hidden) return; const r = await akun.ask({ t: 'ping' }); if (r?.code === 401 && !pageBusy()) gate('Your session has ended. Please log in again.'); else if (me && r) { showInvite(r.invites ?? []); if (r.v !== newsV && state === 'menu') { newsV = r.v; getNews(); if ($('#friends').hidden) friends(); } } }
+// ---------- daftar room publik ----------
+let rmList = null, rmTick = 0;
+/** Jumlah room di menu utama, ikut ping. */
+function showOnline(r) { const n = r?.rooms?.length ?? r?.rooms; if (n !== undefined) $('#rmBtn').textContent = n ? `Browse rooms (${n})` : 'Browse rooms'; }
+function drawRooms() {
+  // mode yang sedang dipilih di menu tampil lebih dulu
+  const l = [...(rmList ?? [])].sort((a, b) => (b.mode === gameMode()) - (a.mode === gameMode())), was = document.activeElement?.dataset.r;
+  $('#rmL').replaceChildren(...l.map((r) => {
+    const li = document.createElement('li'), a = document.createElement('b'), s = document.createElement('small'), n = document.createElement('span'), b = document.createElement('button'), full = r.n >= r.max;
+    a.textContent = MODES[r.mode].name; s.textContent = `${r.host}${r.playing ? `, in match, ${Math.max(1, Math.ceil(r.left / 60))} min left` : ''}`; n.textContent = `${r.n}/${r.max}`; n.className = r.playing ? '' : 'on';
+    b.type = 'button'; b.dataset.r = r.room; b.textContent = full ? 'Full' : r.playing ? 'Wait' : 'Join'; b.disabled = full; b.ariaLabel = `${b.textContent}: ${a.textContent}, ${s.textContent}, ${r.n} of ${r.max}`; b.onclick = () => connect({ t: 'join', room: r.room }); li.append(a, s, n, b); return li;
+  })); if (was) document.querySelector(`#rmL [data-r="${was}"]`)?.focus();
+  $('#rmMsg').textContent = !rmList ? 'Loading rooms.' : l.length ? '' : 'No rooms yet. Create the first one.'; $('#rmNew').textContent = `Create ${MODES[gameMode()].name} room`;
+}
+async function getRooms() { const r = await akun.ask({ t: 'rooms' }); if ($('#rooms').hidden) return; if (!r?.rooms) { $('#rmMsg').textContent = 'The room list is not answering. Trying again.'; return; } rmList = r.rooms; showOnline(r); drawRooms(); }
+dialog('#rooms', '#rmBtn', '#rmX', () => { rmList = null; $('#code').value = ''; drawRooms(); getRooms(); clearInterval(rmTick); rmTick = setInterval(() => { if ($('#rooms').hidden) clearInterval(rmTick); else if (!document.hidden) getRooms(); }, 3000); });
+$('#rmNew').onclick = () => connect({ t: 'create', open: true });
+async function ping() { if (!me || document.hidden) return; const r = await akun.ask({ t: 'ping' }); if (r?.code === 401 && !pageBusy()) gate('Your session has ended. Please log in again.'); else if (me && r) { showOnline(r); showInvite(r.invites ?? []); if (r.v !== newsV && state === 'menu') { newsV = r.v; getNews(); if ($('#friends').hidden) friends(); } } }
 async function stats(f) {
   const r = await akun.ask({ t: 'friends/stats', id: f?.id }); if (!r?.rows) { $('#frMsg').textContent = r?.err ?? 'The account server is not answering. Try again in a moment.'; $('#frMsg').className = 'bad'; return; }
   const by = Object.fromEntries(r.rows.map((q) => [q.mode, q])), sum = { games: 0, wins: 0, kills: 0, deaths: 0 }; for (const q of r.rows) for (const k in sum) sum[k] += q[k];
@@ -341,7 +377,7 @@ async function stats(f) {
   $('#frR').replaceChildren(...[...MODE_ROWS.map(([k, n]) => [n, by[k]]), ['Total', sum]].map(([n, q = { games: 0, wins: 0, kills: 0, deaths: 0 }]) => { const tr = document.createElement('tr'); tr.append(...[n, q.games, q.wins, q.games ? `${Math.round((q.wins / q.games) * 100)}%` : '-', q.kills, q.deaths, q.games ? (q.kills / Math.max(1, q.deaths)).toFixed(2) : '-'].map((v) => { const td = document.createElement('td'); td.textContent = v; return td; })); return tr; }));
 }
 $('#frBtn').onclick = $('#lFr').onclick = () => { $('#friends').hidden = false; $('#frS').hidden = true; $('#frName').focus(); friends(); }; $('#frMe').onclick = () => stats();
-const frClose = () => { $('#friends').hidden = true; $('#frBtn').focus(); }; $('#frX').onclick = frClose; $('#friends').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') frClose(); };
+const frClose = () => { $('#friends').hidden = true; ($('#lobby').hidden ? $('#frBtn') : $('#lFr')).focus(); }; $('#frX').onclick = frClose; $('#friends').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') frClose(); };
 $('#frAdd').onsubmit = async (e) => { e.preventDefault(); if (await friends('friends/add', { name: $('#frName').value.trim() })) $('#frName').value = ''; };
 // ---------- chat ----------
 $('#lChatF').onsubmit = (e) => { e.preventDefault(); const text = $('#lChatI').value.trim(); if (text) net?.send({ t: 'chat', text }); $('#lChatI').value = ''; };
@@ -355,7 +391,7 @@ function chatAdd(m) {
 }
 $('#chatF').onsubmit = (e) => { e.preventDefault(); const text = $('#chatI').value.trim(); if (text) net?.send({ t: 'chat', text }); chatClose(); };
 $('#chatI').onkeydown = (e) => { if (e.key === 'Escape') { e.preventDefault(); chatClose(); } }; $('#chatI').onblur = () => { if (!$('#chatF').hidden) chatClose(); };
-function setPause(p) { chatClose(); if (state !== 'play' || g.phase === 'end') return; over = p; paused = p && !g.online; $('#pTitle').textContent = g.online ? 'Menu' : 'Paused'; $('#pSub').textContent = g.online ? 'The online match keeps running. If you leave now, you lose the gold from this match.' : ''; $('#pause').hidden = !p; suspend(paused); if (p) { unlock(); $('#resume').focus(); } else { cv.focus(); lockMouse(); for (const k in held) held[k] = false; } }
+function setPause(p) { chatClose(); if (state !== 'play' || g.phase === 'end') return; over = p; paused = p && !g.online; $('#pTitle').textContent = g.online ? 'Menu' : 'Paused'; $('#pSub').textContent = g.online ? 'The online match keeps running. If you leave now, you lose the gold from this match.' : ''; $('#pause').hidden = !p; if (!p) $('#settings').hidden = true; suspend(paused); if (p) { unlock(); $('#resume').focus(); } else { cv.focus(); lockMouse(); for (const k in held) held[k] = false; } }
 
 // ---------- online ----------
 const server = location.protocol.startsWith('http') ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws` : '';
@@ -375,12 +411,12 @@ async function sync(m) {
 let fresh = false; // sedang di tab buat akun
 function authTab(n) { fresh = n; $('#aIn').ariaPressed = !n; $('#aNew').ariaPressed = n; $('#aGo').textContent = n ? 'Create account' : 'Log in'; $('#aHint').hidden = !n; $('#aPass').autocomplete = n ? 'new-password' : 'current-password'; $('#aErr').textContent = ''; }
 /** Tutup menu dengan layar login. */
-function gate(msg = '') { me = shop = null; $('#invite').hidden = $('#friends').hidden = $('#settings').hidden = $('#notes').hidden = true; authTab(false); { const c = linked(); $('#aWhy').hidden = !c; $('#aWhy').textContent = `Log in to join room ${c}.`; } if (inv.isOpen) { inv.hide(); cam.clearViewOffset(); } $('#menu').hidden = $('#lobby').hidden = $('#aWait').hidden = true; $('#auth').hidden = $('#aForm').hidden = false; $('#aErr').textContent = msg; $('#aPass').value = ''; ($('#aName').value ? $('#aPass') : $('#aName')).focus(); }
+function gate(msg = '') { me = shop = null; $('#invite').hidden = $('#friends').hidden = $('#settings').hidden = $('#notes').hidden = $('#rooms').hidden = true; authTab(false); { const c = linked(); $('#aWhy').hidden = !c; $('#aWhy').textContent = `Log in to join room ${c}.`; } if (inv.isOpen) { inv.hide(); cam.clearViewOffset(); } $('#menu').hidden = $('#lobby').hidden = $('#aWait').hidden = true; $('#auth').hidden = $('#aForm').hidden = false; $('#aErr').textContent = msg; $('#aPass').value = ''; ($('#aName').value ? $('#aPass') : $('#aName')).focus(); }
 /** Kode room dari link undangan di alamat halaman, atau ''. */
 function linked() { const c = (new URLSearchParams(location.search).get('room') ?? '').trim().toUpperCase(); return /^[A-Z]{4}$/.test(c) ? c : ''; }
 function openMenu() {
-  const code = linked(); $('#auth').hidden = true; $('#menu').hidden = false; $('#who').hidden = !me; $('#nmL').hidden = !!me; $('#mode').hidden = !me; showCash();
-  $('#bell').hidden = !me; if (me) { friends(); getNews(); $('#whoN').textContent = me.name; $('#toAdmin').hidden = me.role !== 'admin'; $('#out').hidden = false; if (code || save.get('mode', 'online') === 'online') document.querySelector('[name=m][value=online]').checked = true; }
+  const code = linked(); $('#auth').hidden = true; $('#menu').hidden = false; $('#who').hidden = !me; $('#nmL').hidden = !!me; showCash();
+  $('#bell').hidden = !me; if (me) { friends(); getNews(); $('#whoN').textContent = me.name; $('#toAdmin').hidden = me.role !== 'admin'; ping(); $('#out').hidden = false; }
   setMode();
   // link undangan langsung membuka room; alamatnya dibersihkan supaya tidak masuk lagi setelah keluar
   if (me && code) { history.replaceState(null, '', location.pathname); connect({ t: 'join', room: code }); }
@@ -397,12 +433,13 @@ $('#aForm').onsubmit = async (e) => {
 $('#out').onclick = async () => { net?.leave(); await akun.ask({ t: 'logout' }); save.set('gear3', ''); location.reload(); };
 /** Akun diblokir admin saat sedang terhubung. */
 function banned(why) { toMenu(); gate(`This account is banned.${why ? ` Reason: ${why}` : ''}`); }
-function showCash() { $('#mCash').hidden = $('#shopBtn').hidden = $('#lShop').hidden = !shop; if (shop) $('#mCash').textContent = `${shop.cash.toLocaleString('en-US')} gold`; }
-const isOnline = () => document.querySelector('[name=m]:checked').value === 'online' && !$('#mode').hidden;
-function setMode() { const o = isOnline(); $('#online').hidden = !o; $('#diff').hidden = o; const raid = gameMode() === 'raid', team = gameMode() === 'team'; $('#mk').textContent = team ? 'Create party' : 'Create room'; $('#goBtn').textContent = o ? 'Find match' : raid ? 'Face the boss' : 'Enter arena'; $('#botT').textContent = raid || team ? 'With bots' : 'Versus bots'; $('#diffT').textContent = raid ? 'Difficulty' : 'Bot level'; save.set('mode', o ? 'online' : 'bot'); save.set('game', gameMode()); }
+function showCash() { $('#mCash').hidden = $('#shopBtn').hidden = !shop; if (shop) $('#mCash').textContent = `${shop.cash.toLocaleString('en-US')} gold`; }
+/** Yang sudah login selalu main online; lawan bot di browser hanya cadangan saat server akun tidak menjawab. */
+const isOnline = () => !!me;
+function setMode() { const o = isOnline(); $('#online').hidden = !o; $('#diff').hidden = o; const raid = gameMode() === 'raid'; $('#goBtn').textContent = o ? 'Find match' : raid ? 'Face the boss' : 'Enter arena'; $('#diffT').textContent = raid ? 'Difficulty' : 'Bot level'; save.set('game', gameMode()); }
 const gameMode = () => document.querySelector('[name=gm]:checked').value;
 async function connect(m) {
-  $('#invite').hidden = $('#settings').hidden = $('#notes').hidden = true; initAudio(); await akun.last; $('#err').textContent = '';
+  $('#invite').hidden = $('#settings').hidden = $('#notes').hidden = $('#rooms').hidden = true; initAudio(); await akun.last; $('#err').textContent = '';
   net ??= new Net(server, {
     chat: chatAdd,
     lobby(m) { if (lob?.room !== m.room) $('#lChatL').replaceChildren(); lob = m; if (state === 'menu') drawLobby(); if (toInvite) { const f = toInvite; toInvite = null; friends('friends/invite', { id: f.id }); } },
@@ -419,33 +456,39 @@ async function connect(m) {
   net.open({ ...m, mode: gameMode(), cls });
 }
 function drawLobby() {
-  const l = lob, host = l.me === 0, n = l.players.length, teams = l.mode === 'team', fill = teams || l.mode === 'raid', was = $('#lobby').hidden; $('#menu').hidden = true; $('#lobby').hidden = inv.isOpen;
-  $('#lKind').textContent = `${MODES[l.mode].name}. ${l.open ? 'Open room, anyone can join' : teams ? 'Your party, invite friends with this code' : 'Private room'}`; $('#lCode').textContent = l.room; $('#lList').innerHTML = '';
+  const l = lob, host = l.me === 0, n = l.players.length, teams = l.mode === 'team', was = $('#lobby').hidden; $('#menu').hidden = true; $('#lobby').hidden = inv.isOpen;
+  $('#lKind').textContent = MODES[l.mode].name; $('#lOpen').textContent = l.open ? 'Public room' : 'Private room'; $('#lCode').textContent = l.room; $('#lList').innerHTML = '';
   // 3v3: dua kolom, tim sendiri di kiri
-  const my = l.players[l.me]?.team, side = [my, 1 - my].map((t) => l.players.map((p, i) => i).filter((i) => l.players[i].team === t)), order = teams ? [0, 1, 2].flatMap((k) => [side[0][k] ?? -1, side[1][k] ?? -1]) : Array.from({ length: MODES[l.mode].max }, (_, i) => i); $('#lList').classList.toggle('teams', teams);
+  const my = l.players[l.me]?.team, side = [my, 1 - my].map((t) => l.players.map((p, i) => i).filter((i) => l.players[i].team === t)), order = teams ? [0, 1, 2].flatMap((k) => [side[0][k] ?? -1, side[1][k] ?? -1]) : l.players.map((p, i) => i); $('#lList').classList.toggle('teams', teams);
   if (teams) for (const t of ['Your team', 'Opponents']) { const h = document.createElement('li'); h.className = 'th'; h.textContent = t; $('#lList').append(h); }
-  $('#lSide').hidden = !teams || l.playing || side[1]?.length > 2; $('#lSeek').hidden = !teams || !host || l.playing || l.open || side[1].length > 0;
-  for (const i of order) { const p = l.players[i], li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('small'); li.className = !p ? 'no' : i === l.me ? 'me2' : ''; a.textContent = p ? p.name : l.bots || teams ? 'Bot' : 'Empty'; b.textContent = p ? `${CLASSES[p.cls].name}${i === 0 ? ', host' : ''}` : ''; li.append(a, b); $('#lList').append(li); }
-  $('#lStart').hidden = !host || l.playing; $('#lBots').hidden = $('#lStart').hidden || fill; $('#lBots input').checked = l.bots; $('#lStart').disabled = n < 2 && !l.bots && !fill;
-  $('#lMsg').textContent = l.playing ? `A match is running, about ${Math.ceil(l.left / 60)} min left. You join the next round.` : l.auto ? `Starting in ${l.auto} seconds.${fill ? ' Bots fill the empty slots.' : ''}` : n < 2 && !l.bots && !fill ? 'You need at least 2 fighters. Send the code to a friend, or fill the slots with bots.' : host ? (teams && !$('#lSeek').hidden ? 'Start against bots, or find another party to fight.' : fill && n < MODES[l.mode].max ? 'Start whenever you like. Bots fill the empty slots.' : 'Start whenever you like.') : 'Waiting for the host to start.';
-  if (was) ($('#lStart').hidden || $('#lStart').disabled ? $('#lCopy') : $('#lStart')).focus();
+  $('#lSide').hidden = !teams || l.playing || side[1]?.length > 2; $('#lSeek').hidden = !teams || !host || l.playing || l.open || n < 2 || side[1].length > 0;
+  for (const i of order) { const p = l.players[i], li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('small'); li.className = !p ? 'no' : i === l.me ? 'me2' : ''; a.textContent = p ? p.name : 'Bot'; b.textContent = p ? `${CLASSES[p.cls].name}${i === 0 ? ', host' : ''}` : ''; li.append(a, b); if (p && host && i !== l.me && !l.playing) { const x = document.createElement('button'); x.type = 'button'; x.className = 'kick'; x.textContent = 'Remove'; x.ariaLabel = `Remove ${p.name}`; x.onclick = () => net.send({ t: 'kick', name: p.name }); li.append(x); } $('#lList').append(li); }
+  if (!teams && n < MODES[l.mode].max) { const li = document.createElement('li'), k = MODES[l.mode].max - n; li.className = 'no'; li.textContent = `${k} ${k === 1 ? 'bot' : 'bots'}`; $('#lList').append(li); }
+  $('#lVis').hidden = !host || !l.made || l.playing; document.querySelectorAll('#lVis button').forEach((b) => (b.ariaPressed = !!b.dataset.o === l.open));
+  $('#lStart').hidden = !host || l.playing;
+  $('#lMsg').textContent = l.playing ? `Match running, about ${Math.ceil(l.left / 60)} min left. You join the next one.` : !host ? 'Waiting for the host to start.' : l.open && n < MODES[l.mode].max ? 'Players can take the bot slots until you start.' : '';
+  if (was) ($('#lStart').hidden ? $('#lFr') : $('#lStart')).focus();
 }
 function backToLobby() { clearMatch(); g = null; state = 'menu'; $('#hud').hidden = $('#result').hidden = true; if (lob && net?.seat) { homeSound(); drawLobby(); } else toMenu('Lost connection to the server. Try joining again.'); }
-const inv = new Inventory({ rd, env: dun.scene.environment, gear, cls: () => cls, shop: () => shop && { cash: shop.cash, own: shop.own[cls] }, onLook: pickChar, buy: async (items) => { const c = shop?.cash, m = await sync({ t: 'buy', cls, items }); if (shop && shop.cash < c) sfx('buy'); return m; }, async onChange() { sfx('equip'); pickChar(); keepGear(); return shop ? sync({ t: 'wear', cls, gear: [...gear] }) : ''; }, onClose() { cam.clearViewOffset(); if (lob) drawLobby(); else { $('#menu').hidden = false; $('#invBtn').focus(); } } });
+const inv = new Inventory({ rd, env: dun.scene.environment, gear, cls: () => cls, shop: () => shop && { cash: shop.cash, own: shop.own[cls] }, onLook: pickChar, buy: async (items) => { const c = shop?.cash, m = await sync({ t: 'buy', cls, items }); if (shop && shop.cash < c) sfx('buy'); return m; }, sell: async (item) => { const m = await sync({ t: 'sell', cls, item }); if (!m) sfx('buy'); return m; }, async onChange() { sfx('equip'); pickChar(); keepGear(); return shop ? sync({ t: 'wear', cls, gear: [...gear] }) : ''; }, onClose() { cam.clearViewOffset(); if (lob) drawLobby(); else { $('#menu').hidden = false; $('#invBtn').focus(); } } });
 const openInv = (mode) => () => { $('#menu').hidden = $('#lobby').hidden = true; spin.y = spin.v = 0; inv.open(mode); if (shop) sync({ t: 'me' }); };
-$('#invBtn').onclick = $('#lInv').onclick = openInv('bag'); $('#shopBtn').onclick = $('#lShop').onclick = openInv('shop');
+$('#invBtn').onclick = $('#lInv').onclick = openInv('bag'); $('#shopBtn').onclick = openInv('shop');
 // putar karakter: geser dengan mouse atau jari, atau panah kiri dan kanan
 const spin = { y: 0, v: 0, id: null, x: 0, used: false };
 addEventListener('pointerdown', (e) => { if (state !== 'menu' || !$('#lobby').hidden || e.target.closest('button, form') || (inv.isOpen && !e.target.closest('#iDoll'))) return; spin.id = e.pointerId; spin.x = e.clientX; spin.v = 0; spin.used = true; document.body.classList.add('drag'); });
 addEventListener('pointermove', (e) => { if (e.pointerId !== spin.id) return; const d = (e.clientX - spin.x) * 0.011; spin.x = e.clientX; spin.y += d; spin.v = spin.v * 0.5 + d * 30; });
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, (e) => { if (e.pointerId === spin.id) { spin.id = null; document.body.classList.remove('drag'); } });
 document.querySelector(`[name=gm][value=${cleanMode(save.get('game', 'dm'))}]`).checked = true;
-document.querySelectorAll('[name=m], [name=gm]').forEach((r) => (r.onchange = setMode));
-$('#mk').onclick = () => connect({ t: 'create' });
-const joinCode = () => { const c = $('#code').value.trim().toUpperCase(); if (c.length === 4) connect({ t: 'join', room: c }); else { $('#err').textContent = 'Room codes have 4 letters.'; $('#code').focus(); } };
+document.querySelectorAll('[name=gm]').forEach((r) => (r.onchange = setMode));
+const joinCode = () => { const c = $('#code').value.trim().toUpperCase(); if (c.length === 4) connect({ t: 'join', room: c }); else { $('#rmMsg').textContent = 'Room codes have 4 letters.'; $('#code').focus(); } };
 $('#join').onclick = joinCode; $('#code').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); joinCode(); } };
-$('#lCopy').onclick = async () => { const u = `${location.origin}${location.pathname}?room=${lob.room}`, b = $('#lCopy'); try { await navigator.clipboard.writeText(u); b.textContent = 'Link copied'; } catch { b.textContent = u; } setTimeout(() => (b.textContent = 'Copy invite link'), 4000); };
-$('#lBots input').onchange = (e) => net.send({ t: 'bots', on: e.target.checked }); $('#lStart').onclick = async () => { await akun.last; net.send({ t: 'start' }); }; $('#lLeave').onclick = () => toMenu(); $('#lSide').onclick = () => net.send({ t: 'side' }); $('#lSeek').onclick = () => net.send({ t: 'seek' });
+/** Salin teks. Di alamat http biasa (misalnya lewat IP WiFi) browser menutup clipboard, jadi dipakai cara lama. */
+async function copy(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* cara lama di bawah */ }
+  const e = document.createElement('textarea'), was = document.activeElement; e.value = t; e.style.cssText = 'position:fixed;opacity:0;user-select:text;-webkit-user-select:text'; document.body.append(e); e.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* tidak bisa */ } e.remove(); was?.focus(); return ok;
+}
+let copyT = 0; $('#lCopy').onclick = async () => { const u = `${location.origin}${location.pathname}?room=${lob.room}`, ok = await copy(u), b = $('#lCopy'); b.textContent = ok ? 'Copied' : 'Copy failed'; if (!ok) $('#lMsg').textContent = u; clearTimeout(copyT); copyT = setTimeout(() => (b.textContent = 'Copy link'), 2500); };
+$('#lStart').onclick = async () => { await akun.last; net.send({ t: 'start' }); }; $('#lLeave').onclick = () => toMenu(); $('#lVis').onclick = (e) => { const b = e.target.closest('button'); if (b) net.send({ t: 'open', on: !!b.dataset.o }); }; $('#lSide').onclick = () => net.send({ t: 'side' }); $('#lSeek').onclick = () => net.send({ t: 'seek' });
 setMode();
 // sudah login di browser ini? kalau server atau databasenya tidak menjawab, game tetap bisa dipakai lawan bot
 (server ? akun.ask({ t: 'me' }) : Promise.resolve(null)).then((r) => {
@@ -457,19 +500,19 @@ document.addEventListener('visibilitychange', () => { if (me && !document.hidden
 
 $('#go').onsubmit = (e) => { e.preventDefault(); if (isOnline()) connect({ t: 'quick' }); else start(); }; $('#again').onclick = () => (g?.online ? backToLobby() : start()); $('#toMenu').onclick = $('#quit').onclick = () => toMenu(); $('#resume').onclick = () => setPause(false);
 
-const SK = { KeyQ: 0, KeyE: 1, KeyR: 2, Digit1: 0, Digit2: 1, Digit3: 2 };
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' && !(e.target.type === 'range' && (e.code === 'Escape' || e.code === 'KeyM'))) return; if (e.code === 'KeyM' && !e.repeat) { mute(); return; }
+  const code = norm(e.code), a = actOf(code);
+  if (e.target.tagName === 'INPUT' && !(e.target.type === 'range' && (e.code === 'Escape' || a === 'mute'))) return; if (a === 'mute' && !e.repeat && !e.metaKey && !e.ctrlKey) { mute(); return; }
   if (state === 'menu' && $('#lobby').hidden && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); spin.used = true; spin.v += e.code === 'ArrowRight' ? 1.6 : -1.6; return; }
   if (inv.isOpen && e.code === 'Escape') { inv.close(); return; }
   if (load && !load.go) { if (e.metaKey || e.ctrlKey || e.altKey) return; if (load.ready && !e.repeat) load.skip = true; e.preventDefault(); return; }
   if (state !== 'play') return; if (e.code === 'Escape' && !e.repeat) { setPause(!over); return; } if (over) return;
-  if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.metaKey || e.ctrlKey) return; held[e.code] = true; if (e.repeat) return;
-  if (e.code === 'KeyU') { e.preventDefault(); held.KeyU = false; chatOpen(); return; }
-  if (e.code === 'KeyV' && g.phase !== 'end') setPov(pov.kind === 'back' ? 'top' : 'back', undefined, true);
-  if (e.key === 'Shift') tap.roll = 0.2; if (e.code === 'KeyJ') tap.atk = 0.12; if (e.code in SK) { tap.skill = SK[e.code]; tap.st = 0.3; }
+  if (/^(Arrow|Space|Tab)/.test(e.code)) e.preventDefault(); if (e.metaKey || e.ctrlKey) return; if (a) e.preventDefault(); held[code] = true; if (e.repeat) return;
+  if (a === 'chat') { held[code] = false; chatOpen(); return; }
+  if (a === 'cam' && g.phase !== 'end') setPov(pov.kind === 'back' ? 'top' : 'back', undefined, true);
+  if (a === 'roll') tap.roll = 0.2; if (a === 'atk') tap.atk = 0.12; if (/^s\d$/.test(a)) { tap.skill = +a[1]; tap.st = 0.3; }
 });
-addEventListener('keyup', (e) => { held[e.code] = false; });
+addEventListener('keyup', (e) => { held[norm(e.code)] = false; });
 addEventListener('blur', () => { for (const k in held) held[k] = false; if (state === 'play' && !g.online) setPause(true); });
 $('#load').addEventListener('pointerdown', () => { if (load?.ready) load.skip = true; });
 cv.addEventListener('pointerdown', () => state === 'play' && press('atk', true)); addEventListener('pointerup', () => press('atk', false));
@@ -480,8 +523,10 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 addEventListener('wheel', (e) => { if (state === 'play' && g && !over && g.phase !== 'end') setPov(pov.kind, pov[pov.kind] * (1 + Math.max(-60, Math.min(60, e.deltaY)) * 0.0012), true); }, { passive: true });
 
 function input(dt) {
-  const I = (g.me ?? player).inp, h = (...k) => k.some((q) => held[q]); I.mx = h('KeyD', 'ArrowRight') - h('KeyA', 'ArrowLeft'); I.mz = h('KeyS', 'ArrowDown') - h('KeyW', 'ArrowUp'); if (behind()) I.mx = h('KeyD') - h('KeyA'); chase.steer(I);
-  I.atk = h('KeyJ', 'btn') || tap.atk > 0; tap.atk -= dt; I.help = h('KeyG', 'help'); I.roll = tap.roll > 0; I.skill = tap.st > 0 ? tap.skill : -1; tap.roll -= dt; tap.st -= dt;
+  // di kamera belakang, panah kiri dan kanan memutar kamera kecuali pemain memakainya sendiri
+  const I = (g.me ?? player).inp, turn = behind(), h = (a) => { for (const k in held) if (held[k] && actOf(k) === a && !(turn && (k === 'ArrowLeft' || k === 'ArrowRight') && !bound(k))) return true; return false; };
+  I.mx = h('right') - h('left'); I.mz = h('down') - h('up'); chase.steer(I);
+  I.atk = h('atk') || !!held.btn || tap.atk > 0; tap.atk -= dt; I.help = h('help') || !!held.help; I.roll = tap.roll > 0; I.skill = tap.st > 0 ? tap.skill : -1; tap.roll -= dt; tap.st -= dt;
   const R = CLASSES[player.cls].lock; hud.lock = R && !player.dead && g.phase === 'fight' ? chase.lockOn(g, player, R, hud.lock, behind() ? chase.yaw : null) : null; I.lock = hud.lock?.id ?? -1; if (hud.lock) chase.tgt = hud.lock;
 }
 function consume() { const p = g.me ?? player; if (p.act === 'roll') tap.roll = 0; if (tap.st > 0 && p.act === skillAt(p.cls, tap.skill)?.id && p.at < 0.1) tap.st = 0; }
@@ -546,7 +591,7 @@ function camera(dt) {
   }
   if (g.raid && g.phase !== 'end') { const b = g.boss, d = Math.hypot(b.x - eye.x, b.z - eye.z), w = intro > 0 ? 0.92 : Math.min(0.46, 5.2 / Math.max(d, 1)); fx0 += (b.x - eye.x) * w; fz0 += (b.z - eye.z) * w - (intro > 0 ? 5 : 2.4); zoom += (1.22 + Math.min(0.3, Math.max(0, d - 4) * 0.035) - zoom) * Math.min(1, dt * 2); } else zoom = 1; z *= zoom;
   if (behind()) { // kamera di belakang bahu, seperti rekaman acuannya
-    const e = star ?? watch ?? player, r = jolt(0.3); focus.set(e.x, e.y, e.z); chase.update(dt, g, e, { turn: (held.ArrowRight ? 1 : 0) - (held.ArrowLeft ? 1 : 0), orbit: g.phase === 'end', follow: e !== player }); cam.position.x += r[0]; cam.position.y += r[1]; cam.position.z += r[2]; cam.lookAt(chase.look); G.uEye.value.set(e.x, e.y + 1, e.z); hud.turn = chase.yaw; sparkSize();
+    const e = star ?? watch ?? player, r = jolt(0.3); focus.set(e.x, e.y, e.z); chase.update(dt, g, e, { turn: (held.ArrowRight && !bound('ArrowRight') ? 1 : 0) - (held.ArrowLeft && !bound('ArrowLeft') ? 1 : 0), orbit: g.phase === 'end', follow: e !== player }); cam.position.x += r[0]; cam.position.y += r[1]; cam.position.z += r[2]; cam.lookAt(chase.look); G.uEye.value.set(e.x, e.y + 1, e.z); hud.turn = chase.yaw; sparkSize();
     for (const [i, f] of g.f.entries()) { const v = views[i]; v.fade = (v.fade ?? 0) + (chase.block(f, e) - (v.fade ?? 0)) * Math.min(1, dt * 10); v.m.u.uFade.value = g.phase === 'end' ? v.fade * 1.25 : v.fade; }
   } else {
   { z *= pov.top / POV.top.def; hud.turn = chase.yaw = side > 0 ? Math.PI : 0; for (const v of views) v.m.u.uFade.value = v.fade = 0; } // dari atas; di 3v3 tim sendiri selalu di bawah layar

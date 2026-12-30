@@ -15,6 +15,8 @@ export function attach(http, store) {
     away(id) { last.delete(id); },
     /** Room tempat akun ini sedang duduk. */
     room(id) { return [...rooms.values()].find((r) => r.online.some((s) => s.acc === id)) ?? null; },
+    /** Room publik untuk daftar: yang masih menunggu dan paling ramai di atas. */
+    list() { return [...rooms.values()].filter((r) => r.open && r.online.length).map((r) => r.card).sort((a, b) => a.playing - b.playing || b.n - a.n).slice(0, 60); },
     open(code) { const r = rooms.get(code); return !!r && r.seats.length < r.max; },
     /** id -> 'match' | 'lobby' | 'home' */
     who() { const m = new Map(), t = Date.now(); for (const [id, at] of last) if (t - at < HERE) m.set(id, 'home'); else last.delete(id); for (const r of rooms.values()) for (const s of r.online) if (m.get(s.acc) !== 'match') m.set(s.acc, r.g && s.id !== null ? 'match' : 'lobby'); return m; },
@@ -33,7 +35,9 @@ export function attach(http, store) {
     sock.off('error', gone); wss.handleUpgrade(req, sock, head, (ws) => { ws.me = me; ws.ip = ip; wss.emit('connection', ws, req); });
   });
   const fail = (ws, msg) => ws.send(JSON.stringify({ t: 'err', msg }));
-  const create = (open, m) => { if (rooms.size >= MAX_ROOMS) return null; let c; do c = Room.code(); while (rooms.has(c)); const r = new Room(c, open, cleanMode(m.mode), store, () => rooms.delete(c), (me) => [...rooms.values()].find((q) => q !== me && q.teams && q.open && !q.g && q.online.length && q.side(me.online.length) >= 0)); rooms.set(c, r); return r; };
+  /** Satu akun hanya boleh menjadi host satu room publik, supaya daftarnya tidak dibanjiri. */
+  const taken = (acc) => [...rooms.values()].some((r) => r.open && r.host?.acc === acc);
+  const create = (open, m) => { if (rooms.size >= MAX_ROOMS) return null; let c; do c = Room.code(); while (rooms.has(c)); const r = new Room(c, open, cleanMode(m.mode), store, () => rooms.delete(c), (me) => [...rooms.values()].find((q) => q !== me && q.teams && q.open && !q.g && q.online.length && q.side(me.online.length) >= 0 && !me.online.some((s) => q.out.has(s.acc))), taken); r.setOpen(open); rooms.set(c, r); return r; };
   /** Room baru untuk pemain ini, kecuali server penuh atau ia terlalu sering membuat. */
   const fresh = (ws, open, m) => { const r = made.hit(ws.me.id) ? create(open, m) : null; r ? enter(ws, r, m) : fail(ws, 'Server is full. Try again in a moment.'); };
   const enter = (ws, r, m) => { ws.room = r; ws.seat = r.join(ws, m); };
@@ -50,10 +54,11 @@ export function attach(http, store) {
   function serve(ws, m) {
     if (m.t === 'leave') { if (ws.seat) ws.room.leave(ws.seat, false); ws.seat = null; return; }
     if (ws.seat) { ws.room.message(ws.seat, m); return; }
-    if (m.t === 'create') fresh(ws, false, m);
-    else if (m.t === 'quick') { const r = [...rooms.values()].find((q) => q.open && !q.g && q.mode === cleanMode(m.mode) && q.online.length && q.online.length < q.max); r ? enter(ws, r, m) : fresh(ws, true, m); }
+    if (m.t === 'create') { if (m.open && taken(ws.me.id)) fail(ws, 'You already have a public room.'); else fresh(ws, !!m.open, m); }
+    else if (m.t === 'quick') { const r = [...rooms.values()].filter((q) => q.open && !q.g && q.mode === cleanMode(m.mode) && q.online.length && q.online.length < q.max && !q.out.has(ws.me.id)).sort((a, b) => b.online.length - a.online.length)[0]; r ? enter(ws, r, m) : fresh(ws, true, m); }
     else if (m.t === 'join') {
       if (guess.full(ws.me.id)) { fail(ws, 'Too many wrong codes. Wait a minute.'); return; } const r = rooms.get(typeof m.room === 'string' ? m.room.trim().toUpperCase() : ''); if (!r) { guess.hit(ws.me.id); fail(ws, 'Room not found. Check the code.'); }
+      else if (r.out.has(ws.me.id)) fail(ws, 'The host removed you from this room.');
       else if (r.seats.length >= r.max) fail(ws, `Room is full, ${r.max} fighters max.`); else enter(ws, r, m);
     } else if (m.t === 'rejoin') { const r = rooms.get(m.room), s = r?.rejoin(ws, m.token); if (s) { ws.room = r; ws.seat = s; } else ws.send('{"t":"gone"}'); }
   }

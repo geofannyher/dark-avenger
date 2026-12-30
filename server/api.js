@@ -35,8 +35,8 @@ async function body(q) {
 const MATCH = { dm: 'Deathmatch', raid: 'Boss Raid', team: '3v3 Arena' };
 /** Catatan ledger dalam kalimat untuk halaman admin. */
 function label(why) {
-  const b = /^buy (\w+) (\d+)$/.exec(why), m = /^(dm|raid|team) (\w+): (\d+%)$/.exec(why); if (m) return `${MATCH[m[1]]}, room ${m[2]}, ${m[3]} share`;
-  if (b) { const [slot, set] = itemOf(+b[2]); return `Bought ${SETS[set].name} ${SLOTS[slot].name} (${CLASSES[b[1]].name})`; } return { start: 'Starting gold', 'moved from browser account': 'Moved from old browser account', 'balance edited': 'Balance edited', gift: 'Gift sent with news' }[why] ?? why;
+  const b = /^(buy|sell) (\w+) (\d+)$/.exec(why), m = /^(dm|raid|team) (\w+): (\d+%)$/.exec(why); if (m) return `${MATCH[m[1]]}, room ${m[2]}, ${m[3]} share`;
+  if (b) { const [slot, set] = itemOf(+b[3]); return `${b[1] === 'buy' ? 'Bought' : 'Sold'} ${SETS[set].name} ${SLOTS[slot].name} (${CLASSES[b[2]].name})`; } return { start: 'Starting gold', 'moved from browser account': 'Moved from old browser account', 'balance edited': 'Balance edited', gift: 'Gift sent with news' }[why] ?? why;
 }
 
 /** Penangan HTTP untuk /api/* dan /xotiss-admin. Mengembalikan false kalau alamatnya bukan miliknya. */
@@ -49,6 +49,8 @@ export function createApi(store, live) {
   const enter = async (q, r) => { const token = await store.open(r.id), me = await store.who(token); if (!me) throw new Bad(401, 'Please log in.'); await store.seen(r.id); live.touch(r.id); return [{ ...me, moved: r.moved ?? undefined }, cookie(q, token, AGE)]; };
   const id = (v) => { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 2 ** 31 - 1) throw new Bad(400, 'Unknown player.'); return n; };
 
+  /** Id pemilik sesi untuk permintaan yang sering diulang, tanpa membangunkan database tiap kali. */
+  const soon = async (q) => { const t = tokenOf(q), now = Date.now(); let p = pings.get(t); if (!p || p.until < now) { const me = await store.who(t); if (!me) throw new Bad(401, 'Please log in.'); if (pings.size > 5000) pings.clear(); pings.set(t, (p = { id: me.id, until: now + 900000 })); } live.touch(p.id); return p.id; };
   const open = { // tanpa sesi
     'POST register': async (q, m, ip) => {
       if (signups.full(ip) || !tries.hit(ip)) throw new Bad(429, 'Too many new accounts from this network. Try again later.');
@@ -60,11 +62,13 @@ export function createApi(store, live) {
     },
     'POST logout': async (q) => { const t = tokenOf(q), me = await store.who(t); pings.delete(t); await store.leave(t); if (me) live.away(me.id); return [{}, cookie(q, '', 0)]; },
     // kabar bahwa halaman masih terbuka; sesi diingat sebentar supaya database tidak ikut terbangun tiap kali
-    'POST ping': async (q) => { const t = tokenOf(q), now = Date.now(); let p = pings.get(t); if (!p || p.until < now) { const me = await store.who(t); if (!me) throw new Bad(401, 'Please log in.'); if (pings.size > 5000) pings.clear(); pings.set(t, (p = { id: me.id, until: now + 900000 })); } live.touch(p.id); return [{ invites: invited(p.id), v: mark(p.id) }]; },
+    'POST ping': async (q) => { const me = await soon(q); return [{ invites: invited(me), v: mark(me), online: live.who().size, rooms: live.list().length }]; },
+    'POST rooms': async (q) => { await soon(q); return [{ rooms: live.list(), online: live.who().size }]; },
   };
   const mine = { // perlu login
     'GET me': async (q, m, me) => { await store.seen(me.id); return me; },
     'POST buy': async (q, m, me) => { const err = await store.buy(me.id, m.cls, m.items); return { ...(await store.get(me.id)), err: err ?? undefined }; },
+    'POST sell': async (q, m, me) => { const err = await store.sell(me.id, m.cls, m.item), now = await store.get(me.id); if (!err) live.dress(me.id, now.gear); return { ...now, err: err ?? undefined }; },
     'POST news': async (q, m, me) => { const v = mark(me.id), news = await store.news(me.id); return { v, news, cash: (await store.get(me.id)).cash }; },
     'POST news/read': async (q, m, me) => { await store.readNews(me.id, id(m.id)); return {}; },
     'POST wear': async (q, m, me) => { const err = await store.wear(me.id, m.cls, m.gear), now = await store.get(me.id); live.dress(me.id, now.gear); return { ...now, err: err ?? undefined }; },

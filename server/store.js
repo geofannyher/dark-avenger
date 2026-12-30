@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { CASH, ITEM_COUNT, PRICE, cleanGear, cleanGears, fits, itemId, itemOf, owns } from '../src/gear.js';
+import { CASH, ITEM_COUNT, PRICE, cleanGear, cleanGears, fits, itemId, itemOf, owns, worth } from '../src/gear.js';
 import { CLASS_IDS } from '../src/classes.js';
 import { checkPass, hashPass } from './password.js';
 
@@ -96,10 +96,23 @@ export class Store {
         INSERT INTO ledger (account, delta, why) SELECT $1::int, -p, 'buy ' || $2::text || ' ' || i FROM unnest($4::int[], $5::int[]) AS x(i, p)`, [id, cls, cost, want, price]); return null;
     });
   }
+  /** Jual satu item setengah harga. Yang sedang dipakai diganti Basic. Set Basic milik semua orang, jadi tidak bisa dijual. */
+  async sell(id, cls, item) {
+    if (!CLASS_IDS.includes(cls)) return 'Unknown class.'; if (!fits(item, cls)) return 'Unknown item.'; const [slot, set] = itemOf(item); if (!set) return 'Basic gear is free and has no value.';
+    return this.tx(async (t) => {
+      const [me] = await t('SELECT gear FROM account WHERE id = $1 FOR UPDATE', [id]); if (!(await t('DELETE FROM item WHERE account = $1 AND cls = $2 AND item = $3 RETURNING item', [id, cls, item])).length) return 'You do not own that item.';
+      const gear = cleanGears(me.gear); if (gear[cls][slot] === set) gear[cls][slot] = 0;
+      await t('UPDATE account SET cash = cash + $2, gear = $3 WHERE id = $1', [id, worth(item), JSON.stringify(gear)]); await t('INSERT INTO ledger (account, delta, why) VALUES ($1, $2, $3)', [id, worth(item), `sell ${cls} ${item}`]); return null;
+    });
+  }
   async wear(id, cls, gear) {
     if (!CLASS_IDS.includes(cls)) return 'Unknown class.';
-    const me = await this.get(id), g = cleanGear(gear, cls); if (!g.every((set, slot) => owns(me.own[cls], itemId(slot, set)))) return 'You do not own that item yet.';
-    await this.q('UPDATE account SET gear = $2 WHERE id = $1', [id, JSON.stringify({ ...me.gear, [cls]: g })]); return null;
+    const g = cleanGear(gear, cls);
+    return this.tx(async (t) => { // dikunci supaya item yang sedang dijual tidak bisa dipasang bersamaan
+      const [me] = await t('SELECT gear FROM account WHERE id = $1 FOR UPDATE', [id]), own = (await t('SELECT item FROM item WHERE account = $1 AND cls = $2', [id, cls])).map((r) => r.item);
+      if (!g.every((set, slot) => owns(own, itemId(slot, set)))) return 'You do not own that item yet.';
+      await t('UPDATE account SET gear = $2 WHERE id = $1', [id, JSON.stringify({ ...cleanGears(me.gear), [cls]: g })]); return null;
+    });
   }
   /** Tambah cash dan kembalikan saldo. ref membuat hadiah yang sama hanya masuk sekali walau dikirim ulang. */
   async pay(id, amount, why, ref = null) {
