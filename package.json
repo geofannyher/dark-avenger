@@ -1,0 +1,31 @@
+{
+  "name": "dark-avenger",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "vite --port 5188",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "online": "vite build && node server/index.js",
+    "admin": "node server/admin.mjs",
+    "test": "node test/rules.mjs && node test/auth.mjs && node test/account.mjs && node test/abuse.mjs && node test/online.mjs && node test/raid.mjs && node test/team.mjs"
+  },
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.1",
+    "@fontsource/cinzel": "^6.0.0",
+    "@fontsource/crimson-pro": "^6.0.1",
+    "@fontsource/grenze-gotisch": "^6.0.1",
+    "pg": "^8.23.1",
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

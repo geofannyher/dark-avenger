@@ -1,0 +1,82 @@
+{
+  "skills": {
+    "audio-design": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "8574824c9f4f5ff5ab5e9cf4de4ee156f7e38eb2dacf41802cd908e21d26c7f7",
+      "skillPath": "skills/disciplines/audio-design/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "camera-systems": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "a3b17010717ebf269349c7cb84a6ee956514a4c001f67d280ce4fa1779523df6",
+      "skillPath": "skills/disciplines/camera-systems/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "game-feel": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "73ad50b4cb192f819a9084c1ac4416081ee6d38753e5878d89eeafe2d44c542c",
+      "skillPath": "skills/disciplines/game-feel/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "game-ui-ux": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "bade8de1b5e88fe23ef7ae8b2e487b2d9240972de8b3f8a449d99441a1b4eeeb",
+      "skillPath": "skills/disciplines/game-ui-ux/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "game-visuals": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "dcc96c224e91fce051779fada3317c7975bd50b6bc3c118d4b7ee13971dce660",
+      "skillPath": "skills/disciplines/game-visuals/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "performance-optimization": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "a879f5955e9513726289759e6c79b888c733ceafbe0a3f94c4297812ef16949c",
+      "skillPath": "skills/disciplines/performance-optimization/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "shader-programming": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "ead3cd09a08cd0c62cff9f190d975b14f9acf8bc7c74ffbfa32d29299507cd0a",
+      "skillPath": "skills/disciplines/shader-programming/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "threejs-gltf-loading": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "dfb089c4e0cb96e4903ddfdf9e143c0837ff46ece44b11fcd9d951409407b927",
+      "skillPath": "skills/web-engines/threejs-gltf-loading/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "threejs-materials-lighting": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "15c9abe071f8e05efff6c5a3b9798c1c979315866c565f77cd1a3f35042b6da0",
+      "skillPath": "skills/web-engines/threejs-materials-lighting/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "threejs-scene-setup": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "c933ab3df7cfcc6e1c74c98f49243de0ab64f881c6237b2092b612578016183b",
+      "skillPath": "skills/web-engines/threejs-scene-setup/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "web-game-playtest": {
+      "commit": "07bce98d05ba2a91b191a1e5fc543d9ea53dc6d1",
+      "computedHash": "5538c61501a1f7c37665d9290601d1ba98bdb4c40efe7b4392e586624a9f0e60",
+      "skillPath": "skills/web-engines/web-game-playtest/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

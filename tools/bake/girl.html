@@ -1,0 +1,29 @@
+<body style="margin:0;background:#222;color:#fff"><script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {simp,rebind,pack,put,tex,compact,curl} from './out.js';
+const log=window.log={},img=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u;});
+const BN=['hp','sp','ch','hd','aL','fL','hL','aR','fR','hR','tL','kL','nL','tR','kR','nR','fF','fB','fC'],B=Object.fromEntries(BN.map((x,i)=>[x,i]));
+const bone=n=>{const s=/r_0?\d+$/.test(n)&&/(shoulder|arm|hand|index|middle|pinky|ring|thumb|thigh|leg|foot|toes)/.test(n)&&/\.?r_/.test(n.slice(-7))?'R':'L';
+  if(/^(arm_)/.test(n))return 'a'+s;if(/^forearm/.test(n))return 'f'+s;if(/^(hand|index|middle|pinky|ring|thumb)/.test(n))return 'h'+s;if(/^thigh/.test(n))return 't'+s;if(/^leg/.test(n))return 'k'+s;if(/^(foot|toes)/.test(n))return 'n'+s;
+  if(/^spine_0[12]/.test(n))return 'sp';if(/^(spine|c_subneck|shoulder)/.test(n))return 'ch';if(/^(neck|head|c_(?!tail)|tong)/.test(n))return 'hd';return 'hp';};
+// tekstur 4K tidak dimuat: hanya bentuknya yang dibutuhkan
+const L=new GLTFLoader();L.register(p=>({name:'x',loadTexture:()=>Promise.resolve(new THREE.Texture())}));const g=await L.loadAsync('m/k.glb');
+const part=[[[],[],[],[],[]],[[],[],[],[],[]]],S={P:[],N:[],U:[],T:[]};log.w={};
+g.scene.traverse(o=>{if(!o.isSkinnedMesh||['teeth','mouth'].includes(o.material.name))return;const a=o.geometry.attributes,I=o.geometry.index.array,q=/^sword/.test(o.name)||a.position.getX(0)>41&&a.position.count>8000&&!0;o.geometry.computeBoundingBox();const bx=o.geometry.boundingBox,isS=bx.min.x>40;
+  const map=o.skeleton.bones.map(b=>B[bone(b.name)]);const [P,N,U,W,T]=isS?[S.P,S.N,S.U,null,S.T]:part[o.material.name==='hair'?1:0],b0=P.length/3;
+  for(let i=0;i<a.position.count;i++){P.push(a.position.getX(i)/100,a.position.getY(i)/100,a.position.getZ(i)/100);N.push(a.normal.getX(i),a.normal.getY(i),a.normal.getZ(i));U.push(a.uv.getX(i),a.uv.getY(i));
+    if(W){const m={};for(let h=0;h<4;h++){const w=a.skinWeight.getComponent(i,h);if(w>0){const k=map[a.skinIndex.getComponent(i,h)];m[k]=(m[k]||0)+w;}}W.push(m);}}
+  for(const i of I)T.push(i+b0);});
+let P=[],N=[],U=[],X=[],SI=[],SW=[],G=[];
+for(const [k,target] of [[0,25000],[1,5200]]){const [p,n,u,w,t]=part[k],[I,e]=simp(p,n,u,t,target,k?.1:.25,k?.3:.4,['Permissive','Prune']);log['t'+k]=[t.length/3,I.length/3,e];const [ids,x]=compact(I),b=P.length/3;G.push([X.length,x.length,k]);for(const i of x)X.push(i+b);
+  for(const i of ids){P.push(p[i*3],p[i*3+1],p[i*3+2]);N.push(n[i*3],n[i*3+1],n[i*3+2]);U.push(u[i*2],u[i*2+1]);const r=Object.entries(w[i]).sort((a,b)=>b[1]-a[1]).slice(0,4),s=r.reduce((a,b)=>a+b[1],0)||1;let l=255;const q=[0,0,0,0],z=[0,0,0,0];for(let h=r.length-1;h>=0;h--){z[h]=+r[h][0];q[h]=h?Math.round(r[h][1]/s*255):l;l-=q[h];}SI.push(...z);SW.push(...q);log.w[BN[z[0]]]=(log.w[BN[z[0]]]||0)+1;}}
+const SRC={aL:[.13,1.455,.075],fL:[.235,1.266,.05],hL:[.371,1.056,.12],eL:[.4,.93,.14],tL:[.102,1.0,.03],kL:[.191,.586,-.01],nL:[.283,.163,-.088],zL:[.285,0,-.06]},AX=-.035,LX=.005;
+const R=rebind(new Float32Array(P),new Float32Array(N),SI,SW,BN,SRC,AX,LX,{hL:-.2,nL:0},{hp:[0,-.035,-.035],sp:[0,-.02,-.075],ch:[0,.01,-.105],hd:[0,.01,-.105],fF:[0,0,0],fB:[0,0,0],fC:[0,0,0]});
+curl(R.p,R.n,SI,BN,AX,.85);
+await put('k.glb',pack(R.p,R.n,U,X,SI,SW,G,[AX,LX]));
+// pedangnya dipakai set Duskfang
+{const y=S.P.filter((_,i)=>i%3===1),a=y.reduce((q,z)=>Math.min(q,z),9),b=y.reduce((q,z)=>Math.max(q,z),-9),k=.86/(b-a),hy=b-(b-a)*.24;let hx=0,hz=0,c=0;for(let i=0;i<S.P.length;i+=3)if(Math.abs(S.P[i+1]-hy)<.05){hx+=S.P[i];hz+=S.P[i+2];c++;}hx/=c;hz/=c;const f=(x,y,z)=>[-z,x,-y],Q=[],M=[];for(let i=0;i<S.P.length;i+=3){Q.push(...f((S.P[i]-hx)*k,(S.P[i+1]-hy)*k,(S.P[i+2]-hz)*k));M.push(...f(S.N[i],S.N[i+1],S.N[i+2]));}
+ const [I,e]=simp(Q,M,S.U,S.T,4200,.3,.3),[ids,x]=compact(I);log.sword=[S.T.length/3,I.length/3,e,(hy-a)*k];await put('sk.glb',pack(ids.flatMap(i=>Q.slice(i*3,i*3+3)),ids.flatMap(i=>M.slice(i*3,i*3+3)),ids.flatMap(i=>[S.U[i*2],S.U[i*2+1]]),x,null,null,[[0,x.length,0]]));}
+await tex('kC',await img('out/k2_0.png'),2048,.86);await tex('kM',await img('out/k2_1.png'),1024,.8);await tex('kN',await img('out/k2_2.png'),2048,.82);await tex('hairC',await img('out/k2_3.png'),1024,.85);
+document.title='ok';document.body.append(JSON.stringify(log));
+</script>

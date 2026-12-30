@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dark Avenger admin</title>
+<link rel="icon" href="data:,">
+<style nonce="NONCE">
+:root { color-scheme: dark; --bg: #15131a; --card: #1e1b25; --line: #37323f; --text: #ece6da; --dim: #ada497; --brass: #d9ac5c; --red: #ff8f7f; --green: #7fd88f; --blue: #86c6ff; }
+* { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
+body { background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; padding: 24px clamp(16px, 4vw, 48px) 48px; max-width: 1180px; margin: 0 auto; }
+h1 { font-size: 22px; font-weight: 650; } h2 { font-size: 19px; font-weight: 650; } h3 { font-size: 15px; font-weight: 650; }
+a { color: var(--brass); } header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 24px; } header h1 { margin-right: auto; } #meN { color: var(--dim); }
+button, input, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; } button { cursor: pointer; } button:hover { border-color: var(--brass); } button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; } .main { background: var(--brass); border-color: var(--brass); color: #201505; font-weight: 600; } .bad { color: var(--red); border-color: #7a3a34; }
+#stats { display: flex; flex-wrap: wrap; gap: 16px 44px; padding: 0 0 22px; } #stats div { display: flex; flex-direction: column-reverse; } #stats dt { color: var(--dim); } #stats dd { font-size: 32px; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
+#bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; } #find { flex: 1 1 200px; } #bar label { display: flex; align-items: center; gap: 8px; color: var(--dim); } #bar select { color: var(--text); }
+.wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; } table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); white-space: nowrap; } thead th { border: 0; color: var(--dim); font-weight: 500; background: var(--card); } tbody th { font-weight: 600; }
+.n { text-align: right; font-variant-numeric: tabular-nums; } td:last-child { text-align: right; } td button { padding: 5px 12px; } .tag { font-weight: 400; color: var(--brass); margin-left: 8px; } .match { color: var(--green); } .lobby, .home { color: var(--blue); } .offline { color: var(--dim); } .banned { color: var(--red); }
+#none { padding: 26px 14px; color: var(--dim); } #pages { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--dim); }
+.err { color: var(--red); } .ok { color: var(--green); } .err:empty, .ok:empty { display: none; }
+#login { max-width: 320px; display: grid; gap: 14px; } label.f { display: grid; gap: 5px; color: var(--dim); } label.f input { color: var(--text); width: 100%; }
+dialog { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 22px 24px 24px; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); margin: auto; } dialog::backdrop { background: #000a; }
+dialog .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } #dInfo { color: var(--dim); margin: 4px 0 20px; } dialog form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 8px; } dialog form label { flex: 1 1 200px; } dialog section { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 18px; }
+#dLog { list-style: none; padding: 0; margin-top: 8px; } #dLog li { display: grid; grid-template-columns: 92px 1fr auto; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); } #dLog li:first-child { border: 0; } #dLog b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; } #dLog .up { color: var(--green); } #dLog time { color: var(--dim); white-space: nowrap; }
+#news { margin-top: 36px; display: grid; gap: 14px; } #fNews { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } #fNews .full { grid-column: 1 / -1; } textarea { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; width: 100%; min-height: 84px; resize: vertical; } #fNews .main { justify-self: start; }
+#nL { list-style: none; padding: 0; } #nL li { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; padding: 12px 0; border-top: 1px solid var(--line); } #nL p { white-space: pre-line; overflow-wrap: anywhere; } #nL small { color: var(--dim); font-size: 14px; } #nL button { grid-row: 1 / 4; grid-column: 2; align-self: center; } #fresh { color: var(--dim); }
+@media (max-width: 640px) { #fNews { grid-template-columns: 1fr; } .opt { display: none; } th, td { padding: 10px; } #stats { gap: 14px 28px; } #stats dd { font-size: 26px; } #dLog li { grid-template-columns: 1fr auto; } #dLog time { grid-column: 1 / -1; margin-bottom: -4px; } }
+</style>
+</head>
+<body>
+<header><h1>Dark Avenger admin</h1><span id="fresh"></span><span id="meN"></span><a href="/">Open the game</a><button id="out" hidden>Log out</button></header>
+
+<p id="msg" class="err" role="alert"></p>
+<form id="login" hidden>
+  <label class="f">Username<input id="lName" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="12" required></label>
+  <label class="f">Password<input id="lPass" type="password" autocomplete="current-password" maxlength="128" required></label>
+  <button class="main">Log in</button>
+</form>
+
+<main id="app" hidden>
+  <dl id="stats"></dl>
+  <div id="bar">
+    <input id="find" type="search" placeholder="Search username" aria-label="Search username" maxlength="12" autocomplete="off" spellcheck="false">
+    <label>Show<select id="show"><option value="">Everyone</option><option value="online">Online now</option><option value="banned">Banned</option></select></label>
+    <label>Sort by<select id="sort"><option value="new">Newest</option><option value="cash">Most gold</option><option value="seen">Last seen</option><option value="name">Name</option></select></label>
+  </div>
+  <div class="wrap"><table>
+    <thead><tr><th scope="col">Player</th><th scope="col">Status</th><th scope="col" class="n">Gold</th><th scope="col" class="n opt">Items</th><th scope="col" class="opt">Joined</th><th scope="col" class="opt">Last seen</th><th scope="col"><span hidden>Actions</span></th></tr></thead>
+    <tbody id="rows"></tbody></table><p id="none" hidden></p></div>
+  <div id="pages" hidden><button id="prev">Previous</button><span id="where"></span><button id="next">Next</button></div>
+  <section id="news"><h2>News and gifts</h2>
+    <form id="fNews">
+      <label class="f">Send to (empty means every player)<input id="nTo" maxlength="12" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Every player"></label>
+      <label class="f">Gold gift for each<input id="nCash" type="number" min="0" max="1000000" step="1" value="0" inputmode="numeric" required></label>
+      <label class="f full">Title<input id="nT" maxlength="60" autocomplete="off" required></label>
+      <label class="f full">Message<textarea id="nB" maxlength="600"></textarea></label>
+      <button class="main" id="nGo">Send news</button>
+    </form>
+    <p id="nOk" class="ok" role="status"></p><p id="nErr" class="err" role="alert"></p>
+    <ol id="nL"></ol></section>
+</main>
+
+<dialog id="d" aria-labelledby="dName">
+  <div class="top"><h2 id="dName"></h2><button id="dClose">Close</button></div>
+  <p id="dInfo"></p>
+  <form id="fCash"><label class="f">Gold<input id="dCash" type="number" min="0" max="1000000000" step="1" inputmode="numeric" required></label><button class="main">Save gold</button></form>
+  <p id="cOk" class="ok" role="status"></p><p id="cErr" class="err" role="alert"></p>
+  <section id="sBan"><form id="fBan"><label class="f">Ban reason (the player sees this)<input id="dWhy" maxlength="100" autocomplete="off" placeholder="Cheating"></label><button class="bad" id="dBan">Ban player</button></form>
+    <div id="dBanned" hidden><p class="err" id="dWhyT"></p><button id="dUnban">Lift the ban</button></div><p id="bErr" class="err" role="alert"></p></section>
+  <section><h3>Gold history</h3><ol id="dLog"></ol></section>
+</dialog>
+
+<script nonce="NONCE" type="module">
+const $ = (s) => document.querySelector(s), num = (n) => n.toLocaleString('en-US'), STATUS = { match: 'In a match', lobby: 'In a lobby', home: 'Online', offline: 'Offline', banned: 'Banned' };
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const ago = (t) => { const s = (Date.now() - new Date(t)) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; }, day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+let page = 0, open = null, seq = 0;
+
+async function api(path, m) {
+  let r, d; try { r = await fetch(`/api/${path}`, m && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(m) }); d = await r.json(); } catch { throw new Error('The server is not answering. Try again in a moment.'); }
+  if (r.status === 401) { showLogin(m ? d.err : ''); throw new Error(d.err); } if (!r.ok) throw new Error(d.err); return d;
+}
+function showLogin(msg) { $('#d').close(); $('#app').hidden = $('#out').hidden = true; $('#login').hidden = false; $('#meN').textContent = ''; $('#msg').textContent = msg; $('#lName').focus(); }
+function enter(me) {
+  $('#login').hidden = true; $('#out').hidden = false; $('#meN').textContent = `Logged in as ${me.name}`; $('#msg').textContent = '';
+  if (me.role !== 'admin') { $('#msg').textContent = 'This account is not an admin. Log out and use an admin account.'; return; } $('#app').hidden = false; load(); loadNews();
+}
+async function load() {
+  const my = ++seq, q = new URLSearchParams({ find: $('#find').value.trim(), show: $('#show').value, sort: $('#sort').value, page });
+  let s, p; try { [s, p] = await Promise.all([api('admin/stats'), api(`admin/players?${q}`)]); } catch (e) { if (!$('#app').hidden) $('#msg').textContent = e.message; return; } if (my !== seq) return; $('#msg').textContent = ''; $('#fresh').textContent = `Live, updated ${new Date().toLocaleTimeString('en-GB')}`; if (open) { const a = p.rows.find((r) => r.id === open.id); if (a) renew(a); }
+  $('#stats').replaceChildren(...[['Players', s.total], ['Online now', s.online], ['In a match', s.playing], ['New in 24 hours', s.fresh], ['Banned', s.banned]].map(([k, v]) => { const d = el('div'); d.append(el('dt', k), el('dd', num(v))); return d; }));
+  $('#rows').replaceChildren(...p.rows.map((a) => {
+    const tr = el('tr'), th = el('th', a.name), st = a.banned ? 'banned' : a.status, b = el('button', 'Manage'), td = el('td'); th.scope = 'row'; if (a.role === 'admin') th.append(el('span', 'Admin', 'tag')); b.ariaLabel = `Manage ${a.name}`; b.onclick = () => show(a); td.append(b);
+    tr.append(th, el('td', STATUS[st], st), el('td', num(a.cash), 'n'), el('td', a.items, 'n opt'), el('td', day(a.created), 'opt'), el('td', a.status === 'offline' ? ago(a.seen) : 'now', 'opt'), td); return tr;
+  }));
+  $('#none').hidden = p.rows.length > 0; $('#none').textContent = q.get('find') ? `No username contains "${q.get('find')}".` : q.get('show') === 'online' ? 'Nobody is online right now.' : q.get('show') === 'banned' ? 'Nobody is banned.' : 'No players yet.';
+  $('#pages').hidden = p.total <= p.size; $('#prev').disabled = !page; $('#next').disabled = (page + 1) * p.size >= p.total; $('#where').textContent = `${num(page * p.size + 1)} to ${num(Math.min(p.total, (page + 1) * p.size))} of ${num(p.total)}`;
+}
+const info = (a) => { $('#dInfo').textContent = `${STATUS[a.status]}. Joined ${day(a.created)}, last seen ${a.status === 'offline' ? ago(a.seen) : 'now'}. Owns ${a.items} shop items.`; };
+/** Data terbaru untuk pemain yang sedang dibuka; angka cash yang sedang diketik admin tidak ditimpa. */
+function renew(a) {
+  const old = open; open = a; info(a); if ($('#dCash').valueAsNumber === old.cash && document.activeElement !== $('#dCash')) $('#dCash').value = a.cash;
+  if (!!a.banned !== !!old.banned) ban(); if (a.cash !== old.cash) log();
+}
+function show(a) {
+  open = a; $('#dName').textContent = a.name; info(a); $('#dCash').value = a.cash; $('#dWhy').value = ''; for (const s of ['#cOk', '#cErr', '#bErr']) $(s).textContent = '';
+  $('#sBan').hidden = a.role === 'admin'; ban(); $('#dLog').replaceChildren(); if (!$('#d').open) $('#d').showModal(); log();
+}
+function ban() { $('#fBan').hidden = !!open.banned; $('#dBanned').hidden = !open.banned; $('#dWhyT').textContent = open.banned ? `Banned ${ago(open.banned)}.${open.reason ? ` Reason: ${open.reason}` : ''}` : ''; $('#dBan').textContent = 'Ban player'; }
+async function log() {
+  const a = open; let h; try { h = await api(`admin/history?id=${a.id}`); } catch (e) { $('#cErr').textContent = e.message; return; } if (open?.id !== a.id) return;
+  $('#dLog').replaceChildren(...h.rows.map((r) => { const li = el('li'), t = el('time', ago(r.at)); t.dateTime = r.at; t.title = new Date(r.at).toLocaleString('en-GB'); li.append(t, el('span', r.admin ? `${r.why} by ${r.admin}` : r.why), el('b', `${r.delta > 0 ? '+' : ''}${num(r.delta)}`, r.delta > 0 ? 'up' : '')); return li; }));
+}
+/** Jalankan aksi dari tombol; tombolnya mati selama menunggu, galatnya tampil di err. */
+async function act(btn, err, f) { btn.disabled = true; $(err).textContent = ''; try { await f(); load(); log(); } catch (e) { $(err).textContent = e.message; } btn.disabled = false; }
+
+async function loadNews() {
+  let r; try { r = await api('admin/news'); } catch (e) { $('#nErr').textContent = e.message; return; }
+  $('#nL').replaceChildren(...r.rows.map((n) => {
+    const li = el('li'), b = el('button', 'Delete'); b.ariaLabel = `Delete ${n.title}`; li.append(el('h3', n.title), el('p', n.body), el('small', `${n.name ? `To ${n.name}` : 'To every player'}${n.cash ? `, ${num(n.cash)} gold` : ''}, ${ago(n.at)}`), b);
+    b.onclick = async () => { if (b.textContent === 'Delete') { b.textContent = 'Sure? Gold stays'; return; } b.disabled = true; try { await api('admin/news/delete', { id: n.id }); } catch (e) { $('#nErr').textContent = e.message; } loadNews(); }; return li;
+  }));
+}
+// berita berhadiah meminta klik kedua; mengubah isian membatalkan kepastiannya
+$('#fNews').oninput = () => { $('#nGo').textContent = 'Send news'; };
+$('#fNews').onsubmit = async (e) => {
+  e.preventDefault(); const b = $('#nGo'), cash = $('#nCash').valueAsNumber, to = $('#nTo').value.trim(); $('#nOk').textContent = $('#nErr').textContent = ''; if (cash > 0 && b.textContent === 'Send news') { b.textContent = `Yes, give ${num(cash)} gold to ${to || 'every player'}`; return; }
+  b.disabled = true; try { const r = await api('admin/news', { title: $('#nT').value, body: $('#nB').value, cash, to }); $('#nOk').textContent = `Sent to ${to || 'every player'}.${cash ? ` ${num(r.paid)} ${r.paid === 1 ? 'player' : 'players'} received ${num(cash)} gold.` : ''}`; $('#fNews').reset(); loadNews(); load(); } catch (x) { $('#nErr').textContent = x.message; } b.textContent = 'Send news'; b.disabled = false;
+};
+$('#login').onsubmit = async (e) => { e.preventDefault(); const b = $('#login button'); b.disabled = true; $('#msg').textContent = ''; try { const me = await api('login', { name: $('#lName').value.trim(), pass: $('#lPass').value }); $('#lPass').value = ''; enter(me); } catch (x) { $('#msg').textContent = x.message; } b.disabled = false; };
+$('#out').onclick = async () => { try { await api('logout', {}); } catch { /* sesi memang sudah habis */ } location.reload(); };
+$('#fCash').onsubmit = (e) => { e.preventDefault(); $('#cOk').textContent = ''; act($('#fCash button'), '#cErr', async () => { const r = await api('admin/cash', { id: open.id, cash: $('#dCash').valueAsNumber }); open.cash = r.cash; loadNews(); $('#cOk').textContent = `Saved. ${open.name} now has ${num(r.cash)} gold.`; }); };
+// klik pertama meminta kepastian, klik kedua memblokir
+$('#fBan').onsubmit = (e) => { e.preventDefault(); const b = $('#dBan'); if (b.textContent === 'Ban player') { b.textContent = `Yes, ban ${open.name}`; return; } act(b, '#bErr', async () => { const r = await api('admin/ban', { id: open.id, reason: $('#dWhy').value }); open.banned = new Date().toISOString(); open.reason = r.reason; ban(); }); };
+$('#dUnban').onclick = (e) => act(e.target, '#bErr', async () => { await api('admin/unban', { id: open.id }); open.banned = open.reason = null; ban(); });
+$('#dClose').onclick = () => $('#d').close(); $('#d').onclose = () => { open = null; };
+let wait; $('#find').oninput = () => { clearTimeout(wait); wait = setTimeout(() => { page = 0; load(); }, 250); }; for (const s of ['#show', '#sort']) $(s).onchange = () => { page = 0; load(); };
+$('#prev').onclick = () => { page--; load(); }; $('#next').onclick = () => { page++; load(); };
+setInterval(() => { if (!document.hidden && !$('#app').hidden) load(); }, 5000); document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden) { load(); loadNews(); } });
+api('me').then(enter, (e) => { if ($('#login').hidden) $('#msg').textContent = e.message; });
+</script>
+</body>
+</html>

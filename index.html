@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dark Avenger: Arena PvP</title>
+<meta name="claude:search" content="3D arena PvP action game in the browser. Eight fighters (assassins, tankers, archers and mages) enter a desert arena with two floors from four roads, the gates close, and they fight for 10 minutes; most kills wins. A 3v3 mode with parties and rounds is set on a stone platform above lava. Played with the keyboard, dark fantasy hack and slash with skills, orbs, gear sets and a scoreboard.">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="Game arena"></canvas>
+<canvas id="over" aria-hidden="true"></canvas>
+<div id="low"></div>
+
+<svg hidden aria-hidden="true"><defs>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M12 9.6l2.4 2.4-2.4 2.4L9.6 12z" fill="currentColor"/></symbol>
+<symbol id="i-dm" viewBox="0 0 24 24"><g fill="currentColor"><path d="M2 2l4.6 1.2L17.4 15l-1.9 1.9L3.2 6.6z"/><path d="M22 2l-4.6 1.2L6.6 15l1.9 1.9L20.8 6.6z"/><path d="M13.6 18.4l4.8-4.8 1.3 1.3-1.5 1.6 3.3 3.3-1.9 1.9-3.3-3.3-1.4 1.3zM10.4 18.4l-4.8-4.8-1.3 1.3 1.5 1.6-3.3 3.3 1.9 1.9 3.3-3.3 1.4 1.3z"/></g></symbol>
+<symbol id="i-team" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="12" cy="7" r="3.4"/><circle cx="4.8" cy="8.6" r="2.4"/><circle cx="19.2" cy="8.6" r="2.4"/><path d="M6.4 20c0-5 2-8 5.6-8s5.6 3 5.6 8zM.8 18c0-4 1.4-6 4-6 .8 0 1.5.2 2 .6C5.600 14 5 16 5 18zM23.200 18c0-4-1.4-6-4-6-.8 0-1.500.2-2 .6 1.200 1.400 1.800 3.400 1.800 5.400z"/></g></symbol>
+<symbol id="i-raid" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M1 3c.4 4 2 6 5 6.600C7 7 9 6 12 6s5 1 6 3.600c3-.6 4.600-2.600 5-6.600 1.300 5-.4 9-4.600 10.200L16.500 18 15 22H9l-1.500-4-1.900-4.800C1.400 12 -.3 8 1 3zm7 8.500l.8 2.700 2.200.3-.7-2.200zm8 0l-2.300.8-.7 2.200 2.200-.3zM12 16l-1 2.200h2z"/></symbol>
+<symbol id="i-assassin" viewBox="0 0 24 24"><use href="#i-dm"/></symbol>
+<symbol id="i-tank" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M4 8.500C4 5.500 7 4.500 8.500 6 9 3.500 12.500 3.500 13 6c1-2.200 4.500-1.800 4.500 1 2-.6 3.500.8 3.500 3v4.500c0 3.600-2.500 6-6 6.500H10c-3.700-.5-6-3-6-6.500zM8 9v4h1.300V9zm4.200-.5V13h1.300V8.500zM16.500 9.500V13h1.300V9.500zM5.500 14.300v1.400h7.700c1.300 0 1.300 1.900 0 1.900h-2V19h2c3.200 0 3.200-4.700 0-4.700z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 1l9 3v7c0 6-4 10-9 12-5-2-9-6-9-12V4zm0 2.600L5.300 5.800V11c0 4.500 2.800 7.600 6.700 9.400zM12 7l3 3-3 6z"/></symbol>
+<symbol id="i-archer" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.700" d="M5 2c12 1 16 5 17 17M5 2l17 17M2 22L16 8M2 22v-4M2 22h4"/><path fill="currentColor" d="M20 4l-5.500 1.500 4 4z"/></symbol>
+<symbol id="i-mage" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1l2.300 6.700L12 12 9.700 7.700zM12 23l-1.600-7L12 13l1.600 3zM2 8l6.500 1.500L11 13l-4.500-.8zM22 8l-6.500 1.500L13 13l4.500-.8zM5 18l4-3.500 2 .3L9.300 17zM19 18l-4-3.500-2 .3 1.700 2.200z"/></symbol>
+<symbol id="i-shop" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.800" d="M1 3h3.500l3 12h11.500L22 6.500H5.500M8 9.500h13M8.800 12.500h11"/><circle cx="9.500" cy="19.500" r="1.900" fill="currentColor"/><circle cx="17" cy="19.500" r="1.900" fill="currentColor"/></symbol>
+<symbol id="i-bag" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M8 8V6a4 4 0 018 0v2h3.500l1.500 14H3L4.500 8zm1.800 0h4.400V6a2.200 2.200 0 00-4.400 0zM9 13v3h6v-3z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.500a2 2 0 012 2v.7c3 .9 5 3.600 5 6.800v5l2.500 3H2.500L5 16v-5c0-3.200 2-5.900 5-6.800v-.7a2 2 0 012-2zM9.500 20.500h5a2.500 2.500 0 01-5 0z"/></symbol>
+<symbol id="i-exit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.900" d="M8 7V3h13v18H8v-4M1.500 12H15M11 8l4 4-4 4"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.600" d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></symbol>
+<symbol id="i-unfull" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.600" d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.600" fill="none" stroke="currentColor" stroke-width="3"/><path stroke="currentColor" stroke-width="3.200" d="M12 1.500v4M12 18.500v4M1.500 12h4M18.500 12h4M4.600 4.600l2.800 2.800M16.600 16.600l2.800 2.800M19.400 4.600l-2.800 2.800M7.400 16.600l-2.800 2.800"/></symbol>
+</defs></svg>
+
+<section id="auth">
+  <h1><svg class="crest" viewBox="0 0 300 200" aria-hidden="true"><g fill="none" stroke="#c98f3f"><circle cx="112" cy="100" r="86" stroke-width="1.6" stroke-dasharray="46 5 12 4"/><circle cx="112" cy="100" r="76" stroke-width=".8"/><path stroke-width="1.100" d="M112 4l9 20-9 12-9-12zM112 196l7-16-7-10-7 10zM16 100l18-7 10 7-10 7zM45 34l40 26M52 168l30-22M178 34l-22 20M30 66l28 14M150 178l-14-24M112 24v26M112 176h176M170 24h70"/></g><path fill="#e8b45c" d="M288 176l-9-4 3 4-3 4zM240 24l-9-4 3 4-3 4z"/></svg><span>Dark</span> <span>Avenger</span></h1>
+  <p id="aWait" role="status">Connecting</p>
+  <p id="aWhy" hidden></p>
+  <form id="aForm" hidden>
+    <div class="tabs" role="group" aria-label="Account"><button type="button" id="aIn" aria-pressed="true">Log in</button><button type="button" id="aNew" aria-pressed="false">Create account</button></div>
+    <label>Username<input id="aName" name="username" maxlength="12" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>Password<span class="pw"><input id="aPass" name="password" type="password" maxlength="128" autocomplete="current-password" required><button type="button" id="aShow" aria-pressed="false" aria-label="Show password">Show</button></span></label>
+    <p id="aHint" class="hint" hidden>Username: 3 to 12 letters, numbers or underscores. Password: at least 8 characters. There is no password reset by email, so keep it somewhere safe.</p>
+    <p id="aErr" role="alert"></p>
+    <button class="big" type="submit" id="aGo">Log in</button>
+  </form>
+</section>
+
+<section id="menu" hidden>
+  <p class="where"><svg><use href="#i-star"/></svg>Select character</p>
+  <nav id="tools" aria-label="Account"><button type="button" id="bell" aria-label="Notifications" title="Notifications" hidden><svg><use href="#i-bell"/></svg><b id="bellN" hidden></b></button><button type="button" id="fullBtn" aria-label="Full screen" title="Full screen" hidden><svg><use href="#i-full"/></svg></button><button type="button" id="setBtn" aria-label="Settings" title="Settings"><svg><use href="#i-gear"/></svg></button><a href="/xotiss-admin" id="toAdmin" hidden aria-label="Admin page" title="Admin"><svg><use href="#i-shield"/></svg></a><button type="button" id="out" aria-label="Log out" title="Log out" hidden><svg><use href="#i-exit"/></svg></button></nav>
+  <header><h1><svg class="crest" viewBox="0 0 300 200" aria-hidden="true"><g fill="none" stroke="#c98f3f"><circle cx="112" cy="100" r="86" stroke-width="1.6" stroke-dasharray="46 5 12 4"/><circle cx="112" cy="100" r="76" stroke-width=".8"/><path stroke-width="1.100" d="M112 4l9 20-9 12-9-12zM112 196l7-16-7-10-7 10zM16 100l18-7 10 7-10 7zM45 34l40 26M52 168l30-22M178 34l-22 20M30 66l28 14M150 178l-14-24M112 24v26M112 176h176M170 24h70"/></g><path fill="#e8b45c" d="M288 176l-9-4 3 4-3 4zM240 24l-9-4 3 4-3 4z"/></svg><span>Dark</span> <span>Avenger</span></h1><p>Fight seven rivals in a desert arena, bring a party to the 3v3 pit, or hunt the Frost Titan together.</p></header>
+  <div class="who">
+    <div class="plate"><h2 id="cName"></h2><p id="cDesc"></p><small class="hint">Drag to rotate</small></div><div class="cls" role="group" aria-label="Class"></div>
+  </div>
+  <aside class="stats"><fieldset id="modes" form="go"><legend>Choose a mode</legend>
+    <label><input type="radio" name="gm" value="dm" form="go" checked><span><img id="artDm" alt=""><svg><use href="#i-dm"/></svg><b>Deathmatch</b><small>8 fighters, everyone for themselves. Most kills in 10 minutes wins, and the last 2 count double.</small></span></label>
+    <label><input type="radio" name="gm" value="team" form="go"><span><img id="artTeam" alt=""><svg><use href="#i-team"/></svg><b>3v3 Arena</b><small>Two teams of three, first to win 3 rounds. Bring up to 2 friends, bots fill the rest.</small></span></label>
+    <label><input type="radio" name="gm" value="raid" form="go"><span><img id="artRaid" alt=""><svg><use href="#i-raid"/></svg><b>Boss Raid</b><small>Up to 4 players against one giant boss. Fallen teammates can be revived once each.</small></span></label>
+  </fieldset><p id="mCash" class="cash" hidden></p><p id="mMoved" class="hint"></p><div class="two"><button id="shopBtn" hidden><svg><use href="#i-shop"/></svg>Shop</button><button id="invBtn"><svg><use href="#i-bag"/></svg>Inventory</button></div></aside>
+  <form id="go">
+    <div id="who" hidden><span class="lb">Fighter name</span><p><b id="whoN"></b><button type="button" id="frBtn">Friends</button></p></div>
+    <label id="nmL">Fighter name<input id="nm" maxlength="12" autocomplete="off" spellcheck="false" placeholder="You"></label>
+    <fieldset id="mode" hidden><legend>Play</legend>
+      <label><input type="radio" name="m" value="online"><span>Online</span></label><label><input type="radio" name="m" value="bot" checked><span id="botT">Versus bots</span></label>
+    </fieldset>
+    <fieldset id="diff"><legend id="diffT">Bot level</legend>
+      <label><input type="radio" name="d" value="0"><span>Easy</span></label><label><input type="radio" name="d" value="1" checked><span>Normal</span></label><label><input type="radio" name="d" value="2"><span>Hard</span></label>
+    </fieldset>
+    <div id="online" hidden>
+      <div class="row"><button type="button" id="mk">Create room</button><input id="code" maxlength="4" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Room code"><button type="button" id="join">Join</button></div>
+    </div>
+    <button class="big" type="submit" id="goBtn">Enter arena</button>
+    <p id="err" role="alert"></p>
+  </form>
+</section>
+
+<section id="lobby" class="modal" hidden><div>
+  <p id="lKind"></p><h2 id="lCode"></h2><div class="row"><button id="lFr">Invite friends</button><button id="lCopy">Copy invite link</button></div>
+  <ol id="lList"></ol>
+  <div class="cls" role="group" aria-label="Your class"></div>
+  <label id="lBots"><input type="checkbox"><span>Fill empty slots with bots</span></label>
+  <p id="lMsg" aria-live="polite"></p>
+  <div id="lChat"><ol id="lChatL" aria-live="polite" aria-label="Room chat"></ol><form id="lChatF" class="row"><input id="lChatI" maxlength="120" autocomplete="off" placeholder="Message the room" aria-label="Message the room"><button>Send</button></form></div>
+  <div class="row" id="lTeam"><button id="lSeek" hidden>Find opponents</button><button id="lSide" hidden>Switch team</button></div>
+  <div class="row"><button class="big" id="lStart">Start</button><button id="lShop" hidden>Shop</button><button id="lInv">Inventory</button><button id="lLeave">Leave</button></div>
+</div></section>
+
+<div id="invite" role="alert" hidden><span id="ivT"></span><button type="button" id="ivGo">Join</button><button type="button" id="ivNo">Dismiss</button></div>
+
+<section id="settings" class="modal" role="dialog" aria-modal="true" aria-labelledby="stT" hidden><div>
+  <h2 id="stT">Settings</h2>
+  <div class="gfx" role="group" aria-label="Graphics quality"></div>
+  <div class="pov" role="group" aria-label="Camera"></div>
+  <h3>Sound</h3>
+  <label class="snd"><input type="checkbox" id="mute" checked><span>Sound and music</span></label>
+  <div class="vol" role="group" aria-label="Volume"></div>
+  <p class="credit">Music: Now We Ride by Alexander Nakarada, Thunder Unison by Keys of Moon, Into The Wilds by Scott Buckley</p>
+  <h3>Controls</h3><div class="keys"></div>
+  <div class="row"><button type="button" id="stX">Close</button></div>
+</div></section>
+
+<section id="notes" class="modal" role="dialog" aria-modal="true" aria-labelledby="ntT" hidden><div>
+  <h2 id="ntT">Notifications</h2><ul id="ntL"></ul>
+  <div class="row"><button type="button" id="ntX">Close</button></div>
+</div></section>
+
+<section id="friends" class="modal" role="dialog" aria-modal="true" aria-labelledby="frT" hidden><div>
+  <h2 id="frT">Friends</h2>
+  <form id="frAdd" class="row"><input id="frName" maxlength="12" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Username" aria-label="Username to add" required><button>Add friend</button></form>
+  <p id="frMsg" role="status"></p><ul id="frL"></ul>
+  <div id="frS" hidden><h3 id="frSN"></h3><div class="wide"><table><thead><tr><th>Mode</th><th>Matches</th><th>Wins</th><th>Win rate</th><th>Kills</th><th>Deaths</th><th>K/D</th></tr></thead><tbody id="frR"></tbody></table></div></div>
+  <div class="row"><button type="button" id="frMe">My stats</button><button type="button" id="frX">Close</button></div>
+</div></section>
+
+<section id="inv" hidden>
+  <header><nav id="iMode" aria-label="Screen"><button id="mBag">Inventory <small id="iCount"></small></button><button id="mShop">Shop</button></nav><span id="iCash" class="cash" hidden></span><button id="iBack">Back</button></header>
+  <aside><div id="iDoll"><div id="iView"></div><span id="iTry" hidden>Preview</span><small class="hint">Drag to rotate</small></div><div class="who2"><b id="iCls"></b><span id="iWho"></span></div><dl id="iStats"></dl></aside>
+  <div class="bag"><nav id="iTabs" aria-label="Item type"></nav><div id="iGrid"></div><footer><p id="iInfo" aria-live="polite"></p><button id="iSet"></button><button id="iEquip"></button></footer></div>
+</section>
+
+<section id="hud" hidden>
+  <div id="chat"><ol id="chatL" aria-live="polite"></ol><form id="chatF" hidden><input id="chatI" maxlength="120" autocomplete="off" placeholder="Type a message, Enter to send" aria-label="Chat message"></form></div>
+  <div class="me"><img id="face" alt=""><div class="bars"><div class="bar hp"><i id="hpG"></i><b id="hp"></b><span id="hpT"></span></div><div class="bar mp"><b id="mp"></b></div><div id="buffs"></div></div></div>
+  <div class="top"><div class="sc mine"><small id="sMeN">Your points</small><b id="sMe">0</b></div><div class="shield"><b id="rank">1</b><small id="of">of 8</small></div><div class="sc lead"><small id="leadN">Leader</small><b id="sLead">0</b></div><time id="clock">10:00</time><span id="rush" hidden>Kills count double</span></div>
+  <div id="boss" hidden><div><b id="bName"></b><span id="bT"></span></div><div class="bar"><i id="bG"></i><b id="bHp"></b></div><time id="bClock"></time></div>
+  <ol id="board"></ol>
+  <div id="feed" aria-live="polite"></div>
+  <div id="note"></div>
+  <div id="spree"></div>
+  <div id="tip"></div>
+  <div id="center"></div>
+  <canvas id="map" width="300" height="300"></canvas>
+  <div id="skills"></div>
+</section>
+
+<section id="load" aria-label="Loading the match" hidden>
+  <div class="lo"><h2 id="loT"></h2><p id="loG"></p></div>
+  <div id="loR"></div>
+  <footer><p id="loTip"></p><div class="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loB"></i></div><p id="loS"></p></footer>
+</section>
+<section id="pause" class="modal" hidden><div><h2 id="pTitle">Paused</h2><p id="pSub"></p><div class="keys"></div><div class="gfx" role="group" aria-label="Graphics quality"></div><div class="pov" id="povGame" role="group" aria-label="Camera"></div><div class="vol" role="group" aria-label="Volume"></div><button class="big" id="resume">Resume</button><button id="quit">Quit to menu</button></div></section>
+<section id="result" class="modal" hidden><div><h2 id="rTitle"></h2><p id="rSub"></p><p id="rCash" class="cash"></p><table><thead id="rHead"></thead><tbody id="rBody"></tbody></table><div class="row"><button class="big" id="again">Play again</button><button id="toMenu">Main menu</button></div></div></section>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

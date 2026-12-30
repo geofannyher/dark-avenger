@@ -1,0 +1,111 @@
+<body style="margin:0;background:#222;color:#fff"><script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {MeshoptSimplifier as MS} from 'three/addons/libs/meshopt_simplifier.module.js';import {simp,rebind,pack,put,tex,curl} from './out.js';
+const MODEL=new URLSearchParams(location.search).get('m')||'w2',HK=MODEL!=='w2';window.MODEL=MODEL;const {raw}=await import('./lib.js');
+const V=(...a)=>new THREE.Vector3(...a),log={};window.log=log;await MS.ready;
+const {P,N,U,I,C,mat}=await raw();let n=P.length/3;
+const seg=(p,a,b)=>{const d=b.clone().sub(a),t=Math.min(1,Math.max(0,p.clone().sub(a).dot(d)/d.lengthSq()));return [p.distanceTo(a.clone().addScaledVector(d,t)),t];};
+// ---- 1. tandai pedang untuk dibuang
+const GUARD=V(-.27,.84,.09),TIP=V(.6,.28,.66),MID=V(.2,.5,.39),POM=V(-.56,1.02,-.08),HAND=V(-.38,.88,.05);
+const BP=V(-.23,1.86,-.24),BT=V(.46,.8,-.29);
+const kill=new Uint8Array(n),v=V();
+if(!HK)for(let i=0;i<n;i++){v.set(P[i*3],P[i*3+1],P[i*3+2]);const [r,g,b]=[C[i*3],C[i*3+1],C[i*3+2]],warm=r>b+8;
+  if(Math.min(seg(v,GUARD,MID)[0],seg(v,MID,TIP)[0])<.075&&(warm||v.z>.17)&&!(v.y<.8&&Math.abs(v.x)<.13&&v.z<.2&&r>g*1.7))kill[i]=1;
+  if(v.x<-.445&&seg(v,POM,HAND)[0]<.07)kill[i]=1;
+  if(v.distanceTo(GUARD)<.115&&r>b+3&&!(v.y>.9))kill[i]=1;
+  // pedang punggung: bilah, pelindung, gagang
+  const [d,t]=seg(v,BP,BT);if(v.z<-.13&&d<(t>.3&&t<.5?.085:.05)&&!(r>g*1.9&&t>.45)&&!(Math.abs(v.x)<.07&&v.y>1.62))kill[i]=t<.42||v.z<-.235?1:kill[i];
+  // lengan kiri bawah diganti cermin tangan kanan
+  if(v.x>.21&&v.y<1.2&&v.y>.7&&armSide(v,r,g))kill[i]=1;}
+function capeZ(y){const K=[[.7,.0],[.8,-.03],[.98,-.06],[1.08,-.095],[1.2,-.135],[1.3,-.16],[1.45,-.2]];let i=0;while(i<K.length-2&&y>K[i+1][0])i++;const t=Math.min(1,Math.max(0,(y-K[i][0])/(K[i+1][0]-K[i][0])));return K[i][1]+(K[i+1][1]-K[i][1])*t;}
+const lerpK=(K,y)=>{let i=0;while(i<K.length-2&&y>K[i+1][0])i++;const t=Math.min(1,Math.max(0,(y-K[i][0])/(K[i+1][0]-K[i][0])));return K[i][1]+(K[i+1][1]-K[i][1])*t;};
+function armSide(p,r,g){if(HK){const y=p.y,a=Math.abs(p.x);return y>.56&&y<1.33&&a>lerpK([[.6,.325],[.8,.335],[.88,.325],[.98,.285],[1.08,.25],[1.2,.215],[1.33,.2]],y)&&(y>.78||p.z>-.005);}const a=Math.abs(p.x),inn=p.y<.98?.3:p.y<1.2?.3-(p.y-.98)*.4:.21;return a>inn&&a<.56&&p.z>capeZ(p.y)-(r>g*1.7?-.03:.01)&&p.z<.2&&p.y>.74;}
+function isCape(x,y,z,r,g){if(HK){const a=Math.abs(x);return y<.95&&y>.16&&z<(y<.4?-.135:-.115)+Math.max(0,a-.22)*(y<.4?1.4:1)&&!(y<.24&&a<.3&&z>-.17);}const a=Math.abs(x),red=r>g*1.75;if(y>=1.42)return false;
+  if(y<.95)return z<(red?-.165:-.19)||(a>.335&&!(y<.24&&a<.42&&!red));
+  return z<(a<.22?-.15:capeZ(y)-.02)||(red&&z<capeZ(y)+.0&&a>.2);}
+/** 0 badan, 1 lengan, 2 jubah, 3 kain depan */
+const part=i=>{const x=P[i*3],y=P[i*3+1],z=P[i*3+2],q=C[i*3],g=C[i*3+1],b=C[i*3+2];if(armSide(v.set(x,y,z),q,g)||(!HK&&x<-.3&&y>.74&&y<1&&z>-.02))return 1;if(isCape(x,y,z,q,g))return 2;if(HK)return y<.86&&Math.abs(x)<.12&&z>.125?3:0;if(y<.86&&Math.abs(x)<.14&&z>.075&&q>b*1.02)return 3;return 0;};
+const PT=new Uint8Array(n);for(let i=0;i<n;i++)PT[i]=part(i);
+// bagian yang menempel tetapi harus bergerak sendiri-sendiri dipisah
+const apart=(a,b)=>{if(HK){const p=PT[a],q=PT[b],y=P[a*3+1];if(p===q)return p===0&&y<.7&&P[a*3]*P[b*3]<0;return p===1||q===1?y<1.12:y<.72;}const p=PT[a],q=PT[b],y=P[a*3+1];if(p===q)return p===0&&y<.8&&P[a*3]*P[b*3]<0;if(p===1||q===1)return y<1.12;if(p===2||q===2)return y<1.0;return y<.8;};
+let T=[];for(let k=0;k<I.length;k+=3){const a=I[k],b=I[k+1],c=I[k+2];if(kill[a]+kill[b]+kill[c]<2&&!apart(a,b)&&!apart(b,c)&&!apart(a,c))T.push(a,b,c);}
+// ---- 2. cermin lengan kanan bawah ke kiri
+const isR=i=>!HK&&P[i*3]<0&&P[i*3+1]<1.215&&!kill[i]&&armSide(v.set(P[i*3],P[i*3+1],P[i*3+2]),C[i*3],C[i*3+1]);
+const mm=new Map(),mi=i=>{let q=mm.get(i);if(q===undefined){q=P.length/3;mm.set(i,q);P.push(-P[i*3]+.0,P[i*3+1],P[i*3+2]);N.push(-N[i*3],N[i*3+1],N[i*3+2]);U.push(U[i*2],U[i*2+1]);}return q;};
+const CC=Array.from(C),n0=n;{const T0=T.slice();for(let k=0;k<T0.length;k+=3)if(isR(T0[k])&&isR(T0[k+1])&&isR(T0[k+2])){const a=mi(T0[k]),b=mi(T0[k+1]),c=mi(T0[k+2]);T.push(a,c,b);}for(const [i,q] of mm){CC[q*3]=C[i*3];CC[q*3+1]=C[i*3+1];CC[q*3+2]=C[i*3+2];}}
+n=P.length/3;
+// las titik menurut posisi
+function weld(P,n){const m=new Map(),w=new Uint32Array(n);let c=0;for(let i=0;i<n;i++){const k=Math.round(P[i*3]*2e4)+'_'+Math.round(P[i*3+1]*2e4)+'_'+Math.round(P[i*3+2]*2e4);let q=m.get(k);if(q===undefined){q=c++;m.set(k,q);}w[i]=q;}return [w,c];}
+// ---- 3. buang pecahan kecil, lalu tutup lubang
+{const [w,c]=weld(P,n),par=Int32Array.from({length:c},(_,i)=>i),f=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a;};for(let k=0;k<T.length;k+=3){par[f(w[T[k]])]=f(w[T[k+1]]);par[f(w[T[k]])]=f(w[T[k+2]]);}
+const cnt=new Map();for(let k=0;k<T.length;k+=3){const r=f(w[T[k]]);cnt.set(r,(cnt.get(r)||0)+1);}log.comps=[...cnt.values()].sort((a,b)=>b-a).slice(0,14);const T1=[];for(let k=0;k<T.length;k+=3)if(cnt.get(f(w[T[k]]))> (HK?60:1500))T1.push(T[k],T[k+1],T[k+2]);T=T1;
+// bekas pedang di paha dan punggung: tepinya bergerigi, jadi segitiga yang ketiga titiknya di tepi dibuang dulu
+const SPOT=HK?[]:[[V(-.23,.82,.1),.17],[V(.03,1.47,-.23),.17]],spot=(i,m=0)=>SPOT.some(([c,r])=>Math.hypot(P[i*3]-c.x,P[i*3+1]-c.y,P[i*3+2]-c.z)<r+m);
+for(let it=0;it<2&&SPOT.length;it++){const D=new Map();for(let k=0;k<T.length;k+=3)for(let e=0;e<3;e++){const a=w[T[k+e]],b=w[T[k+(e+1)%3]];D.set(a+'_'+b,1);}const rim=new Set();for(const k of D.keys()){const [a,b]=k.split('_');if(!D.has(b+'_'+a)){rim.add(+a);rim.add(+b);}}
+  const o=[];for(let k=0;k<T.length;k+=3){const n=[0,1,2].filter(e=>rim.has(w[T[k+e]])).length;if(n===3&&spot(T[k]))continue;o.push(T[k],T[k+1],T[k+2]);}T=o;}
+const E=new Map();for(let k=0;k<T.length;k+=3)for(let e=0;e<3;e++){const a=T[k+e],b=T[k+(e+1)%3];E.set(w[a]+'_'+w[b],[a,b]);}
+const same=new Map();if(SPOT.length)for(let i=0;i<n;i++)if(spot(i,.2)){const q=w[i];same.has(q)?same.get(q).push(i):same.set(q,[i]);}
+const nx=new Map();for(const [k,[a,b]] of E){const [x,y]=k.split('_');if(!E.has(y+'_'+x)){const q=[+y,a,b];nx.has(+x)?nx.get(+x).push(q):nx.set(+x,[q]);}}
+log.border=nx.size;log.loops=[];while(nx.size){let [s]=nx.keys(),c0=s,L=[];do{const z=nx.get(c0),q=z.pop();if(!z.length)nx.delete(c0);L.push(q[1]);c0=q[0];}while(c0!==s&&nx.has(c0));if(L.length<3)continue;
+  const m=V();for(const i of L)m.add(v.set(P[i*3],P[i*3+1],P[i*3+2]));m.divideScalar(L.length);log.loops.push([L.length,...m.toArray().map(z=>+z.toFixed(2))]);
+  if(L.length>24&&L.filter(i=>spot(i)).length>L.length*.6){const N0=L.length,G=L.map(i=>same.get(w[i])??[i]);let R=L.map(i=>V(P[i*3],P[i*3+1],P[i*3+2]));
+    for(let it=0;it<L.length;it++)R=R.map((q,i)=>q.clone().multiplyScalar(.4).addScaledVector(R[(i+1)%N0],.3).addScaledVector(R[(i+N0-1)%N0],.3));R.forEach((q,i)=>{for(const j of G[i]){P[j*3]=q.x;P[j*3+1]=q.y;P[j*3+2]=q.z;}});
+    const nm=V(),c=V();L.forEach((i,k)=>{nm.add(v.set(N[i*3],N[i*3+1],N[i*3+2]));c.add(R[k]);});nm.normalize();c.divideScalar(N0);const K=9,Z=[R];for(let k=1;k<K;k++)Z.push(R.map(q=>q.clone().lerp(c,k/K).addScaledVector(nm,.016*Math.sin(Math.min(1,k/K*1.4)*Math.PI/2))));
+    for(let it=0;it<30;it++)for(let k=1;k<K;k++)Z[k]=Z[k].map((q,i)=>v.copy(Z[k-1][i]).add(k<K-1?Z[k+1][i]:c.clone().addScaledVector(nm,.016)).add(Z[k][(i+1)%N0]).add(Z[k][(i+N0-1)%N0]).multiplyScalar(.25).lerp(q,.3).clone());
+    const near=[];for(let i=0;i<n0;i+=2)if(!kill[i]&&(m.y>1.2?C[i*3]>C[i*3+1]*2.2:PT[i]===0)&&Math.hypot(P[i*3]-m.x,P[i*3+1]-m.y,P[i*3+2]-m.z)<.17&&(m.y>1.2||P[i*3+1]<.84))near.push(i);near.sort((a,b)=>CC[a*3]+CC[a*3+1]+CC[a*3+2]-CC[b*3]-CC[b*3+1]-CC[b*3+2]);const o=near[near.length*.4|0]??L[0],base=P.length/3;log.fill=[...(log.fill||[]),[N0,near.length,...m.toArray()]];
+    const put=(q,x)=>{P.push(q.x,q.y,q.z);N.push(x.x,x.y,x.z);U.push(U[o*2],U[o*2+1]);CC.push(CC[o*3],CC[o*3+1],CC[o*3+2]);};
+    for(let k=0;k<K;k++)for(let i=0;i<N0;i++)put(Z[k][i],V(N[L[i]*3],N[L[i]*3+1],N[L[i]*3+2]).lerp(nm,Math.min(1,k/K*1.6)).normalize());put(c.clone().addScaledVector(nm,.016),nm);
+    for(let k=0;k<K;k++)for(let i=0;i<N0;i++){const a=base+k*N0+i,b=base+k*N0+(i+1)%N0;if(k===K-1)T.push(b,a,base+K*N0);else T.push(b,a,a+N0,b,a+N0,b+N0);}continue;}
+  // warna tambalan: titik tepi yang paling umum (median kecerahan)
+  // warna tambalan: titik di sekitar yang warnanya wajar untuk bagian itu
+  const back=(m.z<-.13&&m.y>.9)||L.filter(i=>PT[i]>=2).length>L.length/2,near=[];for(const R of [.14,.25,.5]){for(let i=0;i<n0;i+=3){const q=C[i*3],g=C[i*3+1],b=C[i*3+2];if(!kill[i]&&Math.hypot(P[i*3]-m.x,P[i*3+1]-m.y,P[i*3+2]-m.z)<R&&(HK||(back?q>g*1.8:b>q+14&&PT[i]!==2)))near.push(i);}if(near.length>8)break;}
+  near.sort((a,b)=>CC[a*3]+CC[a*3+1]+CC[a*3+2]-CC[b*3]-CC[b*3+1]-CC[b*3+2]);const o=near[near.length>>1]??L[0],base=P.length/3;let nn=V();
+  for(let i=0;i<L.length;i++){const a=L[i],b=L[(i+1)%L.length];nn.add(V(P[b*3]-m.x,P[b*3+1]-m.y,P[b*3+2]-m.z).cross(V(P[a*3]-m.x,P[a*3+1]-m.y,P[a*3+2]-m.z)));}nn.normalize();
+  for(const i of [...L,-1]){if(i<0)P.push(m.x,m.y,m.z);else P.push(P[i*3],P[i*3+1],P[i*3+2]);if(i<0)N.push(nn.x,nn.y,nn.z);else N.push(N[i*3],N[i*3+1],N[i*3+2]);U.push(U[o*2],U[o*2+1]);CC.push(CC[o*3],CC[o*3+1],CC[o*3+2]);}
+  for(let i=0;i<L.length;i++)T.push(base+(i+1)%L.length,base+i,base+L.length);}
+log.loops.sort((a,b)=>b[0]-a[0]);log.loops.length=Math.min(16,log.loops.length);}
+n=P.length/3;
+// ---- 4. sederhanakan
+const [SI,err]=simp(P,N,U,T,+(new URLSearchParams(location.search).get('n')||22000));log.tri=[T.length/3,SI.length/3,err];
+const re=new Map(),ids=[],idx=[];for(const i of SI){let q=re.get(i);if(q===undefined){q=ids.length;re.set(i,q);ids.push(i);}idx.push(q);}
+const m=ids.length,p=new Float32Array(m*3),nr=new Float32Array(m*3),uv=new Float32Array(m*2),col=new Uint8Array(m*3);ids.forEach((i,q)=>{for(let h=0;h<3;h++){p[q*3+h]=P[i*3+h];nr[q*3+h]=N[i*3+h];col[q*3+h]=CC[i*3+h];}uv[q*2]=U[i*2];uv[q*2+1]=U[i*2+1];});
+// ---- 5. bobot tulang
+const BN=['hp','sp','ch','hd','aL','fL','hL','aR','fR','hR','tL','kL','nL','tR','kR','nR','fF','fB','fC'],B=Object.fromEntries(BN.map((x,i)=>[x,i])),nb=BN.length;
+const ramp=(y,a,b)=>{const t=Math.min(1,Math.max(0,(y-a)/(b-a)));return t*t*(3-2*t);};
+const [w,wc]=weld(p,m),W=new Float32Array(wc*nb),fix=new Uint8Array(wc),pos=new Float32Array(wc*3);
+for(let i=0;i<m;i++){const q=w[i];pos.set(p.subarray(i*3,i*3+3),q*3);const x=p[i*3],y=p[i*3+1],z=p[i*3+2],a=Math.abs(x),s=x>0?'L':'R',[r,g,b]=col.subarray(i*3,i*3+3),red=r>g*1.75,o=q*nb;W.fill(0,o,o+nb);const put=(k,t)=>{W[o+B[k]]+=t;};
+  const arm=armSide(v.set(x,y,z),r,g),cape=!arm&&isCape(x,y,z,r,g);
+  fix[q]=0;
+  if(HK){const hd=(y>1.575&&a<.15)||(y>1.74&&a<.24);
+    if(cape){fix[q]=1;const u=1-ramp(y,.55,.98),l=1-ramp(y,.3,.6);put('hp',1-u);put('fB',u*(1-l));put('fC',u*l);}
+    else if(y<.86&&a<.12&&z>.125){fix[q]=1;const u=1-ramp(y,.78,.92);put('hp',1-u);put('fF',u);}
+    else if(arm){if(y>1.15)put('a'+s,1);else if(y>.9)put('f'+s,1);else{put('h'+s,1);fix[q]=y<.85?1:0;}}
+    else if(hd){put('hd',1);fix[q]=y>1.68?1:0;}
+    else if(y>1.3&&a>.17){const u=.35+.35*ramp(a,.2,.36);put('a'+s,u);put('ch',1-u);fix[q]=a>.3?1:0;}
+    else if(y<.8&&a<.42){if(y>.5)put('t'+s,1);else if(y>.13)put('k'+s,1);else{put('n'+s,1);fix[q]=y<.08?1:0;}}
+    else if(y>1.3)put('ch',1);else if(y>1.08)put('sp',1);else put('hp',1);}
+  else if(cape){fix[q]=1;const u=1-ramp(y,.9,1.32),l=1-ramp(y,.35,.8);put('ch',1-u);put('fB',u*(1-l));put('fC',u*l);}
+  else if(y<.93&&a<.14&&z>.075&&r>b*1.02&&y<.86){fix[q]=1;const u=1-ramp(y,.78,.92);put('hp',1-u);put('fF',u);}
+  else if(arm){if(y>1.21)put('a'+s,1);else if(y>.975)put('f'+s,1);else{put('h'+s,1);fix[q]=y<.93?1:0;}}
+  else if(y>1.34&&a>.19&&y<1.64&&!(red&&y>1.5)){const u=.35+.35*ramp(a,.2,.34);put('a'+s,u);put('ch',1-u);}
+  else if(y>1.2&&a>.2&&y<=1.34){put('a'+s,1);}
+  else if(y<.94&&a<.42){if(y>.55)put('t'+s,1);else if(y>.13)put('k'+s,1);else{put('n'+s,1);fix[q]=y<.08?1:0;}}
+  else if(y>1.575&&!(red&&y<1.63)){put('hd',1);fix[q]=y>1.68?1:0;}
+  else if(y>1.3)put('ch',1);else if(y>1.09)put('sp',1);else put('hp',1);}
+const nbr=Array.from({length:wc},()=>new Map());for(let k=0;k<idx.length;k+=3)for(let e=0;e<3;e++){const a=w[idx[k+e]],b=w[idx[k+(e+1)%3]];if(a===b)continue;const d=Math.hypot(pos[a*3]-pos[b*3],pos[a*3+1]-pos[b*3+1],pos[a*3+2]-pos[b*3+2])+.004;nbr[a].set(b,1/d);nbr[b].set(a,1/d);}
+let A=W;for(let it=0;it<14;it++){const O=new Float32Array(A.length);for(let i=0;i<wc;i++){let sw=0;for(const [j,h] of nbr[i]){sw+=h;for(let k=0;k<nb;k++)O[i*nb+k]+=A[j*nb+k]*h;}const f=fix[i]?.12:.6;for(let k=0;k<nb;k++)O[i*nb+k]=sw?A[i*nb+k]*(1-f)+(O[i*nb+k]/sw)*f:A[i*nb+k];}A=O;}
+const si=new Uint8Array(m*4),sw=new Uint8Array(m*4),wf=[];for(let i=0;i<m;i++){const r=[];for(let k=0;k<nb;k++)r.push([A[w[i]*nb+k],k]);r.sort((a,b)=>b[0]-a[0]);const t=r[0][0]+r[1][0]+r[2][0]+r[3][0];let left=255;const f=[];for(let h=3;h>0;h--){const q=Math.round(r[h][0]/t*255);sw[i*4+h]=q;si[i*4+h]=r[h][1];left-=q;}sw[i*4]=left;si[i*4]=r[0][1];}
+const top=i=>BN[si[i*4]],grp=i=>{const t=top(i);return t==='fB'||t==='fC'?'j':t==='fF'?'d':/^[kn]/.test(t)?t[1]:/^[fh][LR]/.test(t)?'a':'';};{const o=[];let cut=0;for(let k=0;k<idx.length;k+=3){const g=[0,1,2].map(e=>grp(idx[k+e])),u=new Set(g);if(u.size>1&&!u.has('')){cut++;continue;}o.push(idx[k],idx[k+1],idx[k+2]);}log.cut=cut;if(HK){const key=new Map(),r=[];for(let i=0;i<m;i++){const k=[0,1,2].map(e=>p[i*3+e].toFixed(4)).join();if(!key.has(k))key.set(k,i);r[i]=key.get(k);}const f=i=>{while(r[i]!==i)i=r[i]=r[r[i]];return i;};for(let i=0;i<o.length;i+=3){const a=f(o[i]);r[f(o[i+1])]=a;r[f(o[i+2])]=f(a);}const c={};for(let i=0;i<o.length;i+=3){const a=f(o[i]);c[a]=(c[a]||0)+1;}const o2=[];for(let i=0;i<o.length;i+=3)if(c[f(o[i])]>=70)o2.push(o[i],o[i+1],o[i+2]);log.small=(o.length-o2.length)/3;o.length=0;for(const i of o2)o.push(i);}idx.length=0;for(const i of o)idx.push(i);}
+const SRC=HK?{aL:[.28,1.44,-.04],fL:[.335,1.16,-.04],hL:[.41,.9,.03],eL:[.385,.66,.1],tL:[.14,.92,0],kL:[.2,.5,0],nL:[.205,.12,-.03],zL:[.205,0,-.03]}
+ :{aL:[.275,1.47,-.06],fL:[.345,1.21,-.045],hL:[.372,.97,.02],eL:[.38,.86,.05],tL:[.165,.94,-.02],kL:[.2,.55,0],nL:[.225,.12,-.07],zL:[.235,0,-.07]};
+const [AX,LX]=HK?[.07,.045]:[.05,.03],Id=[0,.015,.01];
+const R=rebind(p,nr,si,sw,BN,SRC,AX,LX,HK?{hL:.35,nL:0,kL:0,tL:0}:{hL:.75,nL:-.42,kL:-.2,tL:-.08},{hp:Id,sp:Id,ch:Id,hd:Id,fF:Id,fB:Id,fC:Id});
+if(HK)curl(R.p,R.n,si,BN,AX,.85);
+await put(MODEL+'.glb',pack(R.p,R.n,uv,idx,si,sw,[[0,idx.length,0]],[AX,LX]));
+if(!HK){await tex('w2C',mat.map.image,2048,.86);await tex('w2N',mat.normalMap.image,1024,.86);await tex('w2M',mat.roughnessMap.image,1024,.8);
+ // versi Duskfang: kain merah jadi ungu gelap, baja biru jadi hitam
+ await tex('duskC',mat.map.image,2048,.86,(d)=>{for(let i=0;i<d.length;i+=4){const [r,g,b]=[d[i],d[i+1],d[i+2]],red=Math.min(1,Math.max(0,(r/(Math.max(g,b)+1)-1.12)/.5)),l=(r+g+b)/3;const hot=r>190&&g<140&&b<95&&r>b*2.4?1:0;
+   const A=[l*.62+8,l*.6+8,l*.72+12],B=[r*.5,g*.45,r*.95];for(let h=0;h<3;h++)d[i+h]=hot?[215,90,255][h]:A[h]*(1-red)+B[h]*red;}});}
+else await tex(MODEL+'C',mat.map.image,2048,.86);
+log.verts=m;document.title='ok';document.body.append(JSON.stringify(log));
+</script>

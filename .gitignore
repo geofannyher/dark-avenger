@@ -1,0 +1,12 @@
+node_modules
+dist
+data
+*.mp4
+.DS_Store
+.env
+.env.*
+!.env.example
+# alat bantu dari internet; pasang lagi lewat skills-lock.json
+.agents
+.claude/skills
+.claude/settings.local.json
