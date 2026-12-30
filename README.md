@@ -48,14 +48,15 @@ The server computes all movement, damage and score; clients only send inputs. Yo
 
 `Dockerfile` and `compose.yml` run the game next to other containers: 512 MB and 1.5 CPU at most, read-only, no open ports. Measured with 80 players in 10 Deathmatch rooms: about 70 MB of memory and 30% of one core on an Apple M-series Mac, and 33 KB/s of upload per player.
 
-    rsync -av --exclude node_modules --exclude dist --exclude data --exclude '*.mp4' --exclude .claude --exclude .agents ./ user@vps:dark-avenger/   # copies .env too
+    git clone https://github.com/geofannyher/dark-avenger.git && cd dark-avenger
+    cp .env.example .env && chmod 600 .env            # then fill it in on the VPS; it is never in git
     docker compose up -d --build game                 # on the VPS, inside dark-avenger/
     curl localhost:8787/health                        # ok
     docker compose --profile quick up -d              # random trycloudflare.com address: docker compose logs quick
     docker compose --profile domain up -d             # own domain: needs TUNNEL_TOKEN in .env, public hostname pointing to http://game:8787
     docker compose logs -f game
 
-Run the same rsync and `up -d --build game` to update; it ends running matches. Use one of the two profiles, not both.
+To update, push from your computer, then on the VPS run `git pull` and `docker compose up -d --build game`; it ends running matches. Use one of the two profiles, not both.
 
 ## Cash and gear
 
